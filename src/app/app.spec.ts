@@ -1,34 +1,81 @@
 import '@angular/compiler';
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ɵresolveComponentResources as resolveComponentResources } from '@angular/core';
 import { getTestBed, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { ActivatedRouteSnapshot, provideRouter, RouterStateSnapshot } from '@angular/router';
-import { describe, expect, it } from 'vitest';
+import { ActivatedRouteSnapshot, provideRouter, Router, RouterStateSnapshot, UrlTree } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from './app';
+import { IamService } from './iam/infrastructure/iam.service';
 import { authGuard } from './iam/infrastructure/session.guard';
 
 if (!getTestBed().platform) {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
 }
 
-describe('App & Structured IAM Guard', () => {
+describe('App & Enforced IAM Guard', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
   it('creates the root App component', async () => {
     await resolveComponentResources((url) =>
       Promise.resolve(url.endsWith('.html') ? '<router-outlet />' : ''),
     );
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
 
     const fixture = TestBed.createComponent(App);
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('keeps authGuard open while IAM enforcement is deferred', () => {
+  it('redirects unauthenticated visitors to /login when IAM is enabled', () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const router = TestBed.inject(Router);
     const result = TestBed.runInInjectionContext(() =>
-      authGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+      authGuard({} as ActivatedRouteSnapshot, { url: '/dashboard' } as RouterStateSnapshot),
     );
-    expect(result).toBe(true);
+    expect(result instanceof UrlTree).toBe(true);
+    expect(router.serializeUrl(result as UrlTree)).toBe('/login');
+  });
+
+  it('allows authenticated workers and routes trusted contacts from /dashboard to /companion/live', () => {
+    localStorage.setItem(
+      'noxway_auth_session',
+      JSON.stringify({
+        accountId: '00000000-0000-0000-0000-000000000201',
+        email: 'rosa.paredes@noxway.pe',
+        fullName: 'Rosa Paredes',
+        role: 'TRUSTED_CONTACT',
+        accessToken: 'jwt-token',
+      }),
+    );
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const router = TestBed.inject(Router);
+    const iam = TestBed.inject(IamService);
+    expect(iam.isAuthenticated()).toBe(true);
+
+    const dashboardRedirect = TestBed.runInInjectionContext(() =>
+      authGuard({} as ActivatedRouteSnapshot, { url: '/dashboard' } as RouterStateSnapshot),
+    );
+    expect(router.serializeUrl(dashboardRedirect as UrlTree)).toBe('/companion/live');
+
+    const companionAllowed = TestBed.runInInjectionContext(() =>
+      authGuard({} as ActivatedRouteSnapshot, { url: '/companion/live' } as RouterStateSnapshot),
+    );
+    expect(companionAllowed).toBe(true);
   });
 });

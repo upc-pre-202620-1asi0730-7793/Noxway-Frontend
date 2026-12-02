@@ -3,9 +3,9 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { getTestBed, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { provideRouter } from '@angular/router';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { actorContextInterceptor } from './actor-context.interceptor';
-import { ActorContextService, DEMO_PERSONAS } from './actor-context.service';
 import { LanguageService } from './language.service';
 
 if (!getTestBed().platform) {
@@ -13,13 +13,31 @@ if (!getTestBed().platform) {
 }
 
 describe('actorContextInterceptor', () => {
-  afterEach(() => {
+  beforeEach(() => {
+    localStorage.clear();
     TestBed.resetTestingModule();
   });
 
-  it('attaches X-Actor-Id and Accept-Language headers to /api/v1 requests', () => {
+  afterEach(() => {
+    localStorage.clear();
+    TestBed.resetTestingModule();
+  });
+
+  it('attaches Authorization Bearer JWT and Accept-Language headers to /api/v1 requests', () => {
+    localStorage.setItem(
+      'noxway_auth_session',
+      JSON.stringify({
+        accountId: '00000000-0000-0000-0000-000000000901',
+        email: 'admin@noxway.test',
+        fullName: 'Noxway Administrator',
+        role: 'ADMIN',
+        accessToken: 'jwt-admin-token',
+      }),
+    );
+
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         provideHttpClient(withInterceptors([actorContextInterceptor])),
         provideHttpClientTesting(),
       ],
@@ -27,24 +45,24 @@ describe('actorContextInterceptor', () => {
 
     const http = TestBed.inject(HttpClient);
     const httpMock = TestBed.inject(HttpTestingController);
-    const actorContext = TestBed.inject(ActorContextService);
     const languageService = TestBed.inject(LanguageService);
 
-    actorContext.setActor(DEMO_PERSONAS[4].id);
     languageService.setLanguage('en');
 
     http.get('/api/v1/accounts/me').subscribe();
 
     const req = httpMock.expectOne('/api/v1/accounts/me');
-    expect(req.request.headers.get('X-Actor-Id')).toBe(DEMO_PERSONAS[4].id);
+    expect(req.request.headers.get('Authorization')).toBe('Bearer jwt-admin-token');
+    expect(req.request.headers.has('X-Actor-Id')).toBe(false);
     expect(req.request.headers.get('Accept-Language')).toBe('en');
     req.flush({});
     httpMock.verify();
   });
 
-  it('does not attach X-Actor-Id to external URLs', () => {
+  it('does not attach Authorization or X-Actor-Id to external URLs', () => {
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         provideHttpClient(withInterceptors([actorContextInterceptor])),
         provideHttpClientTesting(),
       ],
@@ -56,6 +74,7 @@ describe('actorContextInterceptor', () => {
     http.get('https://example.org/data').subscribe();
 
     const req = httpMock.expectOne('https://example.org/data');
+    expect(req.request.headers.has('Authorization')).toBe(false);
     expect(req.request.headers.has('X-Actor-Id')).toBe(false);
     req.flush({});
     httpMock.verify();
