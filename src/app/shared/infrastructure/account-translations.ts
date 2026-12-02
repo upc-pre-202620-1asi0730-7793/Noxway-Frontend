@@ -1,4 +1,8 @@
 export const accountTranslations: Readonly<Record<string, string>> = {
+  "No se encontraron locales que coincidan en esta zona.": "No matching places found in this area.",
+  "Abiertos ahora": "Open now",
+  "Buscar local, botica, supermercado…": "Search for a place, pharmacy, supermarket…",
+  "Buscar locales": "Search places",
   "IGV incluido (18 %)": "VAT included (18%)",
   "Consulta tus pagos en el historial.": "View your payments in the history.",
   "Al confirmar el pago se activará tu plan.": "Confirming payment activates your plan.",

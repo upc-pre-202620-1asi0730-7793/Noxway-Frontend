@@ -34,6 +34,27 @@
 
   <div class="nx-map-options">
     @if (selectedCategory().tag !== 'risk') {
+      <div class="nx-place-search" role="search">
+        <input
+          #placeSearch
+          type="search"
+          class="nx-input"
+          [attr.aria-label]="languageService.ui('Buscar locales')"
+          [placeholder]="languageService.ui('Buscar local, botica, supermercado…')"
+          [value]="placeQuery()"
+          (input)="setPlaceQuery(placeSearch.value)"
+        />
+      </div>
+      <button
+        type="button"
+        class="nx-btn nx-btn-sm"
+        [class.nx-btn-primary]="onlyOpenNow()"
+        [class.nx-btn-secondary]="!onlyOpenNow()"
+        [attr.aria-pressed]="onlyOpenNow()"
+        (click)="toggleOnlyOpenNow()"
+      >
+        {{ languageService.ui('Abiertos ahora') }}
+      </button>
       <button
         type="button"
         class="nx-btn nx-btn-sm"
@@ -165,7 +186,7 @@
         </div>
       }
 
-      @if (loadingOsm() && visibleItems().length === 0) {
+      @if ((loadingOsm() || loadingBackend()) && visibleItems().length === 0) {
         <p class="nx-muted" role="status">{{ languageService.ui('Buscando establecimientos…') }}</p>
       } @else {
         @if (osmError()) {
@@ -187,9 +208,11 @@
             <p class="nx-empty">
               {{
                 languageService.ui(
-                  only24Hours()
-                    ? 'No hay establecimientos con horario 24 horas confirmado en esta zona.'
-                    : 'No se encontraron establecimientos de esta categoría en la zona.'
+                  selectedCategory().tag !== 'risk' && (placeQuery().trim() || onlyOpenNow())
+                    ? 'No se encontraron locales que coincidan en esta zona.'
+                    : only24Hours()
+                      ? 'No hay establecimientos con horario 24 horas confirmado en esta zona.'
+                      : 'No se encontraron establecimientos de esta categoría en la zona.'
                 )
               }}
             </p>

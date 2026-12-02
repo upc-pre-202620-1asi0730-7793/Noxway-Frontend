@@ -111,6 +111,8 @@ export class MapView implements AfterViewInit, OnDestroy {
 
   readonly categories = CATEGORIES;
   readonly selectedCategory = signal<MapCategoryOption>(CATEGORIES[0]);
+  readonly placeQuery = signal('');
+  readonly onlyOpenNow = signal(false);
   readonly only24Hours = signal(false);
 
   readonly loadingOsm = signal(false);
@@ -132,6 +134,9 @@ export class MapView implements AfterViewInit, OnDestroy {
     const center = latLng(this.centerLat(), this.centerLon());
     const catTag = this.selectedCategory().tag;
     const only24 = this.only24Hours();
+    const onlyOpen = this.onlyOpenNow() && catTag !== 'risk';
+    const terms =
+      catTag === 'risk' ? [] : this.normalizeSearch(this.placeQuery()).split(/\s+/).filter(Boolean);
 
     const mappedOsm: UnifiedMapItem[] = this.osmPlaces().map((place) => ({
       id: `osm:${place.id}`,
@@ -212,7 +217,20 @@ export class MapView implements AfterViewInit, OnDestroy {
         if (catTag === 'noxway' && item.source !== 'service') return false;
         if (catTag !== 'all' && catTag !== 'noxway' && item.category !== catTag) return false;
         if (only24 && catTag !== 'risk' && !item.openAllDay) return false;
-        return true;
+        if (onlyOpen && !(item.openNow ?? item.openAllDay)) return false;
+        if (!terms.length) return true;
+        if (item.source !== 'osm' && item.source !== 'service') return false;
+        const aliases = {
+          pharmacy: 'botica boticas farmacia farmacias pharmacy pharmacies',
+          supermarket: 'supermercado supermercados tienda tiendas supermarket groceries',
+          fuel: 'grifo grifos gasolinera gasolineras combustible fuel',
+          noxway: '',
+          risk: '',
+        };
+        const searchable = this.normalizeSearch(
+          `${item.name} ${item.typeLabel} ${aliases[item.category]}`,
+        );
+        return terms.every((term) => searchable.includes(term));
       })
       .sort((a, b) => a.distance - b.distance);
 
@@ -271,6 +289,23 @@ export class MapView implements AfterViewInit, OnDestroy {
       this.only24Hours.set(false);
     }
     this.selectedItem.set(null);
+  }
+
+  setPlaceQuery(query: string): void {
+    this.placeQuery.set(query);
+    this.selectedItem.set(null);
+    this.listLimit.set(100);
+  }
+
+  toggleOnlyOpenNow(): void {
+    this.onlyOpenNow.update((enabled) => !enabled);
+    if (this.onlyOpenNow()) this.loadBackendData();
+    this.selectedItem.set(null);
+    this.listLimit.set(100);
+  }
+
+  private normalizeSearch(value: string): string {
+    return value.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
   }
 
   toggleOnly24Hours(): void {
