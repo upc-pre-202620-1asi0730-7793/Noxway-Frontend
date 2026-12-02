@@ -2,3 +2,50 @@
   background: var(--nx-surface-inset);
   gap: 10px;
 }
+
+.nx-benefit-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nx-benefit-nav .nx-btn:not(.nx-btn-primary) {
+  background: var(--nx-surface-inset);
+  color: inherit;
+}
+.nx-checkout {
+  padding: 16px;
+  margin-top: 12px;
+  border: 1px solid var(--nx-border);
+  border-radius: 12px;
+  background: var(--nx-surface-inset);
+}
+.nx-checkout h4 {
+  margin: 0 0 8px;
+}
+.nx-kpi-value small {
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+.nx-history {
+  margin-top: 16px;
+}
+.nx-history summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+}
+.nx-subscription-item,
+.nx-payment-item {
+  padding: 12px;
+  border: 1px solid var(--nx-border);
+  border-radius: 12px;
+}
+.nx-payment-item .nx-list-item,
+.nx-subscription-item .nx-list-item {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.nx-payment-item .nx-field {
+  margin: 12px 0;
+}
