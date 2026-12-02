@@ -71,6 +71,7 @@ export class LanguageService {
       SMS: 'SMS',
       WHATSAPP: 'WhatsApp',
       PUSH: 'Notificación push',
+      POLICE_DISPATCH: 'Despacho PNP 105',
 
       // Incidentes / Incidents
       SOS: 'Emergencia SOS',
@@ -96,6 +97,7 @@ export class LanguageService {
       GAS_STATION: 'Grifo',
       HOSPITAL: 'Hospital / Clínica',
       POLICE: 'Comisaría / Serenazgo',
+      POLICE_STATION: 'Comisaría PNP',
       SUPERMARKET: 'Supermercado',
       STORE: 'Tienda / Minimarket',
     },
@@ -153,6 +155,7 @@ export class LanguageService {
       SMS: 'SMS',
       WHATSAPP: 'WhatsApp',
       PUSH: 'Push notification',
+      POLICE_DISPATCH: 'Police Dispatch (105)',
 
       // Incidents
       SOS: 'SOS Emergency',
@@ -178,6 +181,7 @@ export class LanguageService {
       GAS_STATION: 'Gas station',
       HOSPITAL: 'Hospital / Clinic',
       POLICE: 'Police / Security',
+      POLICE_STATION: 'Police Station',
       SUPERMARKET: 'Supermarket',
       STORE: 'Store / Minimarket',
     },
@@ -224,7 +228,6 @@ export class LanguageService {
       'nav.journey': 'Mi Trayecto',
       'nav.map': 'Mapa 24h',
       'nav.community': 'Comunidad',
-      'nav.wellness': 'Bienestar & Sueño',
       'nav.benefits': 'Beneficios & Planes',
       'nav.trustedContacts': 'Contactos Confianza',
       'nav.profile': 'Mi Perfil',
@@ -262,7 +265,6 @@ export class LanguageService {
       'title.journey': 'Mi Trayecto Activo y Check-In Seguro',
       'title.map': 'Mapa Comunitario 24h y Zonas de Riesgo',
       'title.community': 'Comunidad, Reportes & Moderación',
-      'title.wellness': 'Bitácora de Descanso & Salud del Sueño',
       'title.benefits': 'Beneficios Colectivos, Planes & Referidos',
       'title.trustedContacts': 'Gestión de Contactos de Confianza',
       'title.profile': 'Perfil del Usuario & Preferencias',
@@ -279,7 +281,6 @@ export class LanguageService {
       'nav.journey': 'My Commute',
       'nav.map': '24h Map',
       'nav.community': 'Community',
-      'nav.wellness': 'Wellness & Sleep',
       'nav.benefits': 'Benefits & Plans',
       'nav.trustedContacts': 'Trusted Contacts',
       'nav.profile': 'My Profile',
@@ -317,7 +318,6 @@ export class LanguageService {
       'title.journey': 'Active Commute & Safe Check-In',
       'title.map': '24h Community Map and Risk Zones',
       'title.community': 'Community, Reports & Moderation',
-      'title.wellness': 'Rest Log & Sleep Health',
       'title.benefits': 'Collective Benefits, Plans & Referrals',
       'title.trustedContacts': 'Trusted Contacts Management',
       'title.profile': 'User Profile & Preferences',

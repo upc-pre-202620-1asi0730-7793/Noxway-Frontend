@@ -171,19 +171,32 @@
           <div class="clock companion-clock">
             <span>{{ companionTime() }}</span>
           </div>
-          <a mat-flat-button routerLink="/dashboard" class="hub-button">
-            {{ languageService.ui('Portal Trabajador') }}
-          </a>
+          @if (actorContext.isAdmin()) {
+            <a mat-flat-button routerLink="/dashboard" class="hub-button">
+              {{ languageService.ui('Portal Trabajador') }}
+            </a>
+          }
         } @else {
-          <a mat-stroked-button routerLink="/companion/live" class="switch-portal-btn">
-            <mat-icon class="portal-icon">visibility</mat-icon>
-            <span>{{ languageService.t('sidebar.switchPortal') }}</span>
-          </a>
+          @if (actorContext.isAdmin()) {
+            <a mat-stroked-button routerLink="/companion/live" class="switch-portal-btn">
+              <mat-icon class="portal-icon">visibility</mat-icon>
+              <span>{{ languageService.t('sidebar.switchPortal') }}</span>
+            </a>
+          }
           <div class="clock">
             <mat-icon class="clock-icon">schedule</mat-icon>
             <span>{{ currentTime() }}</span>
           </div>
         }
+
+        <button
+          mat-stroked-button
+          type="button"
+          class="signout-btn"
+          (click)="onSignOutClick()">
+          <mat-icon class="portal-icon">logout</mat-icon>
+          <span>{{ languageService.ui('Cerrar sesión') }}</span>
+        </button>
 
         <button
           mat-icon-button

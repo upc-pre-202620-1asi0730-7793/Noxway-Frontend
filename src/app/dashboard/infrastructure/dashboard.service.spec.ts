@@ -54,7 +54,6 @@ describe('DashboardService', () => {
         total: 25,
       });
     httpMock.expectOne('/api/v1/trust-links').flush([]);
-    httpMock.expectOne((req) => req.url.startsWith('/api/v1/wellness/summary')).flush(null);
     httpMock
       .expectOne((req) => req.url.startsWith('/api/v1/community/services'))
       .flush({ items: [], page: 0, size: 1, total: 4 });

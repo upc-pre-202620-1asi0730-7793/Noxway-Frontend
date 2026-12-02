@@ -45,3 +45,4 @@ Thumbs.db
 
 # Local interview accounts
 /server/accounts.local.json
+/.firebase/

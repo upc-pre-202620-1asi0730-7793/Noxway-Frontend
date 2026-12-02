@@ -555,6 +555,26 @@
   height: 16px;
 }
 
+.signout-btn {
+  height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
+  border: 1px solid var(--nx-danger-soft-border) !important;
+  background: var(--nx-danger-soft-bg) !important;
+  color: var(--nx-danger-soft-text) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  white-space: nowrap;
+}
+
+.signout-btn:hover {
+  background: var(--nx-danger-solid) !important;
+  color: #ffffff !important;
+}
+
 .content {
   flex: 1;
   background: var(--nx-bg);
