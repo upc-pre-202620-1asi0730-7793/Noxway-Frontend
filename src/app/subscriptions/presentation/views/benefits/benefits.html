@@ -146,7 +146,7 @@
                     <p class="nx-muted">
                       {{
                         languageService.ui(
-                          'Usa el número de prueba 4242 4242 4242 4242 y los datos de ejemplo.'
+                          'Ingresa datos ficticios para esta tarjeta.'
                         )
                       }}
                     </p>
@@ -159,7 +159,6 @@
                           inputmode="text"
                           autocomplete="off"
                           maxlength="60"
-                          placeholder="ANA PEREZ"
                           [(ngModel)]="card.holder"
                         />
                       </label>
@@ -171,8 +170,7 @@
                           type="text"
                           inputmode="numeric"
                           autocomplete="off"
-                          maxlength="19"
-                          placeholder="4242 4242 4242 4242"
+                          maxlength="23"
                           [(ngModel)]="card.number"
                         />
                       </label>
@@ -187,7 +185,6 @@
                           inputmode="numeric"
                           autocomplete="off"
                           maxlength="5"
-                          placeholder="12/30"
                           [(ngModel)]="card.expiry"
                         />
                       </label>
@@ -201,8 +198,7 @@
                           type="password"
                           inputmode="numeric"
                           autocomplete="off"
-                          maxlength="3"
-                          placeholder="123"
+                          maxlength="4"
                           [(ngModel)]="card.cvv"
                         />
                       </label>

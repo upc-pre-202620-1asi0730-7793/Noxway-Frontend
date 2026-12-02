@@ -121,7 +121,7 @@ describe('Simplified plans and payments', () => {
       if (method === 'CARD')
         view.card = {
           holder: 'Ana Perez',
-          number: '4242 4242 4242 4242',
+          number: '1234 5678 9012 3456',
           expiry: '12/30',
           cvv: '123',
         };
@@ -194,7 +194,7 @@ describe('Simplified plans and payments', () => {
       )!;
     expect(button('Continuar').disabled).toBe(true);
     const fields = el.querySelectorAll<HTMLInputElement>('.nx-card-fields input');
-    for (const [index, value] of ['Ana Perez', '4242 4242 4242 4242', '12/30', '123'].entries()) {
+    for (const [index, value] of ['Ana Perez', '1234 5678 9012 3456', '12/30', '123'].entries()) {
       fields[index].value = value;
       fields[index].dispatchEvent(new Event('input'));
     }

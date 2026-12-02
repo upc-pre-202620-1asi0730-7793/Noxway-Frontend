@@ -192,9 +192,9 @@ export class Benefits {
   cardIsValid(): boolean {
     return (
       this.card.holder.trim().length >= 2 &&
-      this.card.number.replace(/ /g, '') === '4242424242424242' &&
+      /^\d{13,19}$/.test(this.card.number.replace(/ /g, '')) &&
       /^(0[1-9]|1[0-2])\/\d{2}$/.test(this.card.expiry) &&
-      /^\d{3}$/.test(this.card.cvv)
+      /^\d{3,4}$/.test(this.card.cvv)
     );
   }
 

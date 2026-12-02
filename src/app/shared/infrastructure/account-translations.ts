@@ -2,7 +2,7 @@ export const accountTranslations: Readonly<Record<string, string>> = {
   "Código de seguridad": "Security code",
   "Vencimiento (MM/AA)": "Expiry (MM/YY)",
   "Número de tarjeta": "Card number",
-  "Usa el número de prueba 4242 4242 4242 4242 y los datos de ejemplo.": "Use test card number 4242 4242 4242 4242 and the sample details.",
+  "Ingresa datos ficticios para esta tarjeta.": "Enter fictitious details for this card.",
   "Datos de tarjeta de prueba": "Test card details",
   "Proceso de compra": "Checkout process",
   "Método de pago": "Payment method",
