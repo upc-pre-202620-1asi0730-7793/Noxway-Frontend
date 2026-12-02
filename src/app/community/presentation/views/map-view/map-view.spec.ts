@@ -26,7 +26,7 @@ describe('Map coverage', () => {
       latitude: i === 124 ? -11.9 : -12.05,
       longitude: -77.04,
       openingHours: [{ is24Hours: i % 2 === 0 }],
-      openAtReference: true,
+      openAtReference: i !== 123,
     }));
     const listServices = vi.fn(({ page, size }) =>
       of({
@@ -81,6 +81,20 @@ describe('Map coverage', () => {
     expect(view.listedItems()).toHaveLength(100);
     view.showMorePlaces();
     expect(view.listedItems()).toHaveLength(126);
+  });
+
+  it('searches loaded places by name and category and excludes closed places when requested', () => {
+    const { view } = setup();
+    view.setPlaceQuery(' BOTÍCA Servicio 12 ');
+    expect(
+      view
+        .visibleItems()
+        .map((item) => item.id)
+        .sort(),
+    ).toEqual(['svc:112', 'svc:12', 'svc:120', 'svc:121', 'svc:122', 'svc:123', 'svc:124']);
+    view.toggleOnlyOpenNow();
+    expect(view.visibleItems().some((item) => item.id === 'svc:123')).toBe(false);
+    expect(view.visibleItems()).toHaveLength(6);
   });
 
   it('retains category and 24-hour filters without restricting markers to the list page', () => {
