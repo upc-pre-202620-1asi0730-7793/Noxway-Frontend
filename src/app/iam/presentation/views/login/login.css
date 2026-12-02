@@ -1,0 +1,112 @@
+.nx-auth-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 18% 15%, var(--nx-radar-glow), transparent 55%),
+    var(--nx-bg);
+}
+
+.nx-auth-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 28px;
+  border-bottom: 1px solid var(--nx-border);
+  background: var(--nx-surface);
+}
+
+.nx-auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nx-auth-logo {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+}
+
+.nx-auth-brand-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--nx-text);
+}
+
+.nx-auth-brand-sub {
+  font-size: 12px;
+  color: var(--nx-text-muted);
+}
+
+.nx-auth-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nx-inline-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+
+.nx-auth-main {
+  flex: 1;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 36px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nx-auth-card {
+  width: 100%;
+  padding: 24px;
+  gap: 16px;
+}
+
+.nx-auth-tabs {
+  display: flex;
+  gap: 8px;
+}
+
+.nx-auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.nx-password-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.nx-password-wrap .nx-input {
+  width: 100%;
+  padding-right: 42px;
+}
+
+.nx-password-toggle {
+  position: absolute;
+  right: 8px;
+  background: transparent;
+  border: none;
+  color: var(--nx-icon-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
+
+.nx-auth-submit {
+  width: 100%;
+  justify-content: center;
+  height: 44px;
+}

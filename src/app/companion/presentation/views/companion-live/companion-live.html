@@ -88,8 +88,32 @@
               @for (inc of worker.openIncidents; track inc.id) {
                 <div class="nx-list-item">
                   <div>
-                    <strong class="nx-badge nx-badge-red">{{ languageService.code(inc.type) }}</strong>
-                    <span style="margin-left: 8px">{{ inc.description }}</span>
+                    <div class="nx-actions">
+                      <strong class="nx-badge nx-badge-red">{{ languageService.code(inc.type) }}</strong>
+                      <span
+                        class="nx-badge"
+                        [class.nx-badge-blue]="inc.severity === 'LOW'"
+                        [class.nx-badge-amber]="inc.severity === 'MEDIUM'"
+                        [class.nx-badge-red]="inc.severity === 'CRITICAL'">
+                        {{
+                          inc.severity === 'LOW'
+                            ? languageService.ui('Grado 1 · Preventivo')
+                            : inc.severity === 'CRITICAL'
+                              ? languageService.ui('Grado 3 · Crítico')
+                              : languageService.ui('Grado 2 · Urgente')
+                        }}
+                      </span>
+                    </div>
+                    <div class="nx-muted" style="margin-top: 4px">{{ inc.description }}</div>
+                    @if (inc.policeDispatched && inc.notifiedPoliceStation) {
+                      <div class="nx-police-callout">
+                        {{ languageService.ui('Policía alertada') }}:
+                        <strong>{{ inc.notifiedPoliceStation }}</strong>
+                        @if (inc.policeDistanceKm != null) {
+                          <span>({{ inc.policeDistanceKm | number: '1.2-2' }} km · PNP 105)</span>
+                        }
+                      </div>
+                    }
                   </div>
                   <button
                     type="button"

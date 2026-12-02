@@ -1,1 +1,10 @@
 /* Uses shared layout utilities from src/styles.css */
+.nx-police-callout {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--nx-danger-soft-border);
+  background: var(--nx-danger-soft-bg);
+  color: var(--nx-danger-soft-text);
+  font-size: 12px;
+}

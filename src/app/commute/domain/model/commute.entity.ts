@@ -38,12 +38,20 @@ export interface RecordTelemetryPingPayload {
   recordedAt: string;
 }
 
+export type EmergencySeverity = 'LOW' | 'MEDIUM' | 'CRITICAL';
+
 export interface SafetyIncidentResource {
   id: string;
   commuteId: string;
   workerId: string;
   type: 'SOS' | 'DELAY' | 'DEVIATION' | 'OTHER' | string;
+  severity: EmergencySeverity | string;
   description: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  policeDispatched?: boolean;
+  notifiedPoliceStation?: string | null;
+  policeDistanceKm?: number | null;
   status: 'OPEN' | 'RESOLVED' | string;
   reportedAt: string;
   createdAt: string;
@@ -51,7 +59,10 @@ export interface SafetyIncidentResource {
 
 export interface ReportIncidentPayload {
   type: 'SOS' | 'DELAY' | 'DEVIATION' | 'OTHER';
+  severity: EmergencySeverity;
   description: string;
+  latitude?: number;
+  longitude?: number;
 }
 
 export type Commute = CommuteResource;

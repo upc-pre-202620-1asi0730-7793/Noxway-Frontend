@@ -12,8 +12,6 @@ import {
   SubscriptionResource,
 } from '../../subscriptions/domain/model/collective-benefit.entity';
 import { SubscriptionsService } from '../../subscriptions/infrastructure/subscriptions.service';
-import { WellnessSummaryResource } from '../../wellness/domain/model/sleep-record.entity';
-import { WellnessService } from '../../wellness/infrastructure/wellness.service';
 
 export interface LiveDashboardSnapshot {
   profile: AccountProfileResource | null;
@@ -23,7 +21,6 @@ export interface LiveDashboardSnapshot {
   activeContactsCount: number;
   pendingContactsCount: number;
   contacts: TrustLinkResource[];
-  wellnessSummary: WellnessSummaryResource | null;
   approvedServicesCount: number;
   communityPostsCount: number;
   activeSubscriptionPlan: string;
@@ -34,7 +31,6 @@ export class DashboardService {
   private readonly profileService = inject(UserProfileService);
   private readonly commuteService = inject(CommuteService);
   private readonly contactsService = inject(TrustedContactsService);
-  private readonly wellnessService = inject(WellnessService);
   private readonly communityService = inject(CommunityService);
   private readonly subscriptionsService = inject(SubscriptionsService);
 
@@ -43,7 +39,6 @@ export class DashboardService {
       profile: this.profileService.getProfile().pipe(catchError(() => of(null))),
       commutes: this.commuteService.getMyCommutes(0, 20).pipe(catchError(() => of(null))),
       contacts: this.contactsService.getContacts().pipe(catchError(() => of([]))),
-      wellness: this.wellnessService.getWellnessSummary().pipe(catchError(() => of(null))),
       services: this.communityService.listServices({ page: 0, size: 1 }).pipe(catchError(() => of(null))),
       posts: this.communityService.listPosts(undefined, 0, 1).pipe(catchError(() => of(null))),
       subscriptions: this.subscriptionsService.getMySubscriptions().pipe(catchError(() => of([]))),
@@ -60,7 +55,6 @@ const mapSnapshot = map(
     profile: AccountProfileResource | null;
     commutes: { items: CommuteResource[]; total: number } | null;
     contacts: TrustLinkResource[];
-    wellness: WellnessSummaryResource | null;
     services: { total: number } | null;
     posts: { total: number } | null;
     subscriptions: SubscriptionResource[];
@@ -83,7 +77,6 @@ const mapSnapshot = map(
       activeContactsCount,
       pendingContactsCount,
       contacts: data.contacts,
-      wellnessSummary: data.wellness,
       approvedServicesCount: data.services?.total ?? 0,
       communityPostsCount: data.posts?.total ?? 0,
       activeSubscriptionPlan: activeSub?.planName ?? freePlan?.name ?? 'Essential',
