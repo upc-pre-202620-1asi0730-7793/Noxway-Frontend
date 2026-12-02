@@ -46,6 +46,38 @@
     </button>
   </nav>
 
+  @if (checkoutReceipt(); as receipt) {
+    <section class="nx-card nx-checkout-success" role="status">
+      <span class="nx-badge nx-badge-emerald">{{
+        languageService.ui('Compra simulada completada')
+      }}</span>
+      <h3>{{ receipt.planName }} · {{ languageService.ui('Plan activado') }}</h3>
+      <p>
+        {{ paymentMethodLabel(receipt.method) }} · S/ {{ receipt.amount | number: '1.2-2' }} ·
+        {{ languageService.ui('Vence') }} {{ receipt.endsAt | date: 'shortDate' }}
+      </p>
+      <p>
+        {{
+          languageService.ui(
+            'No se ha realizado ningún cobro real. Ya puedes usar los beneficios de tu plan.'
+          )
+        }}
+      </p>
+      <div class="nx-actions">
+        <button
+          type="button"
+          class="nx-btn nx-btn-primary"
+          (click)="section.set('benefits'); checkoutReceipt.set(null)"
+        >
+          {{ languageService.ui('Ver mis beneficios') }}
+        </button>
+        <button type="button" class="nx-btn nx-btn-secondary" (click)="checkoutReceipt.set(null)">
+          {{ languageService.ui('Cerrar') }}
+        </button>
+      </div>
+    </section>
+  }
+
   @if (loading()) {
     <div class="nx-card" role="status">
       {{ languageService.ui('Cargando catálogo de planes y beneficios...') }}
@@ -71,7 +103,7 @@
                 type="button"
                 class="nx-btn nx-btn-primary"
                 [disabled]="busy() || planUnavailable(plan)"
-                (click)="selectedPlan.set(plan)"
+                (click)="choosePlan(plan)"
               >
                 {{ languageService.ui(planAction(plan)) }}
               </button>
@@ -80,45 +112,171 @@
         </div>
         @if (selectedPlan(); as plan) {
           <div class="nx-checkout" aria-live="polite">
-            <h4>{{ languageService.ui('Revisa tu elección') }}: {{ plan.name }}</h4>
-            <strong
-              >S/ {{ plan.monthlyPrice | number: '1.2-2' }}
-              {{ languageService.ui('al mes') }}</strong
-            >
-            <p>
-              {{
-                languageService.ui(
-                  plan.monthlyPrice > 0
-                    ? 'Se creará una solicitud. El plan se activa cuando un administrador valida el pago realizado fuera de la aplicación.'
-                    : 'Este plan es gratuito y no requiere un pago.'
-                )
-              }}
-            </p>
-            <p class="nx-muted">
-              {{ languageService.ui('Esta acción no realiza un cobro automático.') }}
-            </p>
-            <div class="nx-actions">
-              <button
-                type="button"
-                class="nx-btn nx-btn-primary"
-                [disabled]="busy() || planUnavailable(plan)"
-                (click)="subscribePlan(plan)"
+            <h4>
+              {{ plan.name }} · S/ {{ plan.monthlyPrice | number: '1.2-2' }}
+              {{ languageService.ui('al mes') }}
+            </h4>
+            @if (plan.monthlyPrice > 0 && simulationEnabled()) {
+              <p class="nx-demo-notice">
+                {{ languageService.ui('Pago simulado. No se realizará ningún cobro real.') }}
+              </p>
+              <ol
+                class="nx-checkout-steps"
+                [attr.aria-label]="languageService.ui('Proceso de compra')"
               >
+                <li [attr.aria-current]="checkoutStep() === 'method' ? 'step' : null">
+                  1. {{ languageService.ui('Método de pago') }}
+                </li>
+                <li [attr.aria-current]="checkoutStep() === 'review' ? 'step' : null">
+                  2. {{ languageService.ui('Confirmar compra') }}
+                </li>
+              </ol>
+              @if (checkoutStep() === 'method') {
+                <fieldset class="nx-methods" [disabled]="busy()">
+                  <legend>{{ languageService.ui('Elige cómo quieres pagar') }}</legend>
+                  @for (method of paymentMethods; track method) {
+                    <label
+                      class="nx-method"
+                      [class.nx-method-selected]="paymentMethod() === method"
+                    >
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        [value]="method"
+                        [checked]="paymentMethod() === method"
+                        (change)="choosePaymentMethod(method)"
+                      />
+                      <strong>{{ paymentMethodLabel(method) }}</strong>
+                      <span class="nx-muted">{{
+                        languageService.ui(
+                          method === 'CARD'
+                            ? 'Tarjeta ficticia terminada en 4242'
+                            : 'Billetera de prueba'
+                        )
+                      }}</span>
+                    </label>
+                  }
+                </fieldset>
+                <p class="nx-muted">
+                  {{
+                    languageService.ui(
+                      'No necesitas abrir otra aplicación ni ingresar datos personales o bancarios.'
+                    )
+                  }}
+                </p>
+                <div class="nx-actions">
+                  <button
+                    type="button"
+                    class="nx-btn nx-btn-primary"
+                    [disabled]="busy() || !paymentMethod()"
+                    (click)="reviewCheckout()"
+                  >
+                    {{ languageService.ui('Continuar') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="nx-btn nx-btn-secondary"
+                    [disabled]="busy()"
+                    (click)="selectedPlan.set(null)"
+                  >
+                    {{ languageService.ui('Cancelar') }}
+                  </button>
+                </div>
+              } @else {
+                <h4>{{ languageService.ui('Resumen de compra') }}</h4>
+                <dl class="nx-order-summary">
+                  <div>
+                    <dt>{{ languageService.ui('Plan') }}</dt>
+                    <dd>{{ plan.name }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ languageService.ui('Método de pago') }}</dt>
+                    <dd>{{ paymentMethodLabel(paymentMethod()!) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ languageService.ui('Vigencia') }}</dt>
+                    <dd>{{ languageService.ui('30 días, sin renovación automática') }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ languageService.ui('Total de prueba') }}</dt>
+                    <dd>
+                      <strong>S/ {{ plan.monthlyPrice | number: '1.2-2' }}</strong>
+                    </dd>
+                  </div>
+                </dl>
+                <p>
+                  {{
+                    languageService.ui(
+                      'Al confirmar, se aprobará el pago de prueba y se activará tu plan.'
+                    )
+                  }}
+                </p>
+                @if (checkoutError()) {
+                  <p class="nx-checkout-error" role="alert">{{ checkoutError() }}</p>
+                }
+                <div class="nx-actions">
+                  <button
+                    type="button"
+                    class="nx-btn nx-btn-primary"
+                    [disabled]="busy()"
+                    (click)="confirmSimulatedCheckout()"
+                  >
+                    {{ languageService.ui(busy() ? 'Confirmando...' : 'Confirmar pago simulado') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="nx-btn nx-btn-secondary"
+                    [disabled]="busy()"
+                    (click)="checkoutStep.set('method')"
+                  >
+                    {{ languageService.ui('Cambiar método') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="nx-btn nx-btn-secondary"
+                    [disabled]="busy()"
+                    (click)="selectedPlan.set(null)"
+                  >
+                    {{ languageService.ui('Cancelar') }}
+                  </button>
+                </div>
+              }
+            } @else {
+              <p>
                 {{
                   languageService.ui(
-                    plan.monthlyPrice > 0 ? 'Confirmar solicitud' : 'Activar plan gratuito'
+                    plan.monthlyPrice > 0
+                      ? 'Se creará una solicitud. El plan se activa cuando un administrador valida el pago realizado fuera de la aplicación.'
+                      : 'Este plan es gratuito y no requiere un pago.'
                   )
                 }}
-              </button>
-              <button
-                type="button"
-                class="nx-btn nx-btn-secondary"
-                [disabled]="busy()"
-                (click)="selectedPlan.set(null)"
-              >
-                {{ languageService.ui('Volver') }}
-              </button>
-            </div>
+              </p>
+              <p class="nx-muted">
+                {{ languageService.ui('Esta acción no realiza un cobro automático.') }}
+              </p>
+              <div class="nx-actions">
+                <button
+                  type="button"
+                  class="nx-btn nx-btn-primary"
+                  [disabled]="busy() || planUnavailable(plan)"
+                  (click)="subscribePlan(plan)"
+                >
+                  {{
+                    languageService.ui(
+                      plan.monthlyPrice > 0 ? 'Confirmar solicitud' : 'Activar plan gratuito'
+                    )
+                  }}
+                </button>
+                <button
+                  type="button"
+                  class="nx-btn nx-btn-secondary"
+                  [disabled]="busy()"
+                  (click)="selectedPlan.set(null)"
+                >
+                  {{ languageService.ui('Volver') }}
+                </button>
+              </div>
+            }
           </div>
         }
       </section>
@@ -234,16 +392,22 @@
           <h3 class="nx-card-title">
             {{
               languageService.ui(
-                actorContext.isAdmin() ? 'Pagos por validar' : 'Mis solicitudes de pago'
+                simulationEnabled()
+                  ? 'Mis pagos'
+                  : actorContext.isAdmin()
+                    ? 'Pagos por validar'
+                    : 'Mis solicitudes de pago'
               )
             }}
           </h3>
           <p class="nx-muted">
             {{
               languageService.ui(
-                actorContext.isAdmin()
-                  ? 'Confirma solo los pagos que hayas comprobado. Cada pago tiene su propia referencia.'
-                  : 'Los pagos se realizan fuera de la aplicación. Conserva tu comprobante para la validación del administrador.'
+                simulationEnabled()
+                  ? 'Las compras de prueba se guardan en el historial como pagos simulados.'
+                  : actorContext.isAdmin()
+                    ? 'Confirma solo los pagos que hayas comprobado. Cada pago tiene su propia referencia.'
+                    : 'Los pagos se realizan fuera de la aplicación. Conserva tu comprobante para la validación del administrador.'
               )
             }}
           </p>
@@ -335,7 +499,9 @@
                     }
                   </div>
                   <span class="nx-badge nx-badge-slate">{{
-                    languageService.code(pay.status)
+                    pay.reference?.startsWith('SIM-')
+                      ? languageService.ui('Pago simulado')
+                      : languageService.code(pay.status)
                   }}</span>
                 </div>
               }

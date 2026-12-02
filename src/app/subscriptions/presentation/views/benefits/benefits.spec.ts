@@ -13,6 +13,7 @@ import {
   PlanResource,
   SubscriptionResource,
   PaymentTransactionResource,
+  SimulatedCheckoutReceipt,
 } from '../../../domain/model/collective-benefit.entity';
 
 if (!getTestBed().platform)
@@ -40,6 +41,17 @@ describe('Simplified plans and payments', () => {
   afterEach(() => TestBed.resetTestingModule());
   function setup(admin = false) {
     const service = {
+      simulateCheckout: vi.fn((_planId: string, _method: string, _requestId: string) =>
+        of({
+          subscriptionId: 'new',
+          planName: 'Centinela Pro',
+          amount: 12,
+          method: 'YAPE',
+          currency: 'PEN',
+          reference: 'SIM-test',
+          endsAt: '2099-01-01',
+        } as SimulatedCheckoutReceipt),
+      ),
       subscribe: vi.fn(() => of(sub('new', 'PENDING_PAYMENT'))),
       confirmOfflinePayment: vi.fn(() => of({})),
       rejectPayment: vi.fn(() => of({})),
@@ -93,6 +105,95 @@ describe('Simplified plans and payments', () => {
     view.subscribePlan(plan);
     expect(service.subscribe).toHaveBeenCalledExactlyOnceWith('pro');
     expect(view.selectedPlan()).toBeNull();
+  });
+
+  it.each(['YAPE', 'PLIN', 'CARD'] as const)(
+    'requires review before a %s simulated purchase and shows its receipt',
+    (method) => {
+      const { view, service } = setup();
+      view.simulationEnabled.set(true);
+      view.choosePlan(plan);
+      view.confirmSimulatedCheckout();
+      expect(service.simulateCheckout).not.toHaveBeenCalled();
+      view.choosePaymentMethod(method);
+      view.confirmSimulatedCheckout();
+      expect(service.simulateCheckout).not.toHaveBeenCalled();
+      view.reviewCheckout();
+      view.confirmSimulatedCheckout();
+      expect(service.simulateCheckout).toHaveBeenCalledExactlyOnceWith(
+        'pro',
+        method,
+        expect.any(String),
+      );
+      expect(service.subscribe).not.toHaveBeenCalled();
+      expect(view.checkoutReceipt()?.subscriptionId).toBe('new');
+      expect(view.selectedPlan()).toBeNull();
+      expect(view.loadAll).toHaveBeenCalled();
+    },
+  );
+
+  it('blocks double clicks and retries a failed checkout with the same request ID', () => {
+    const { view, service } = setup();
+    const response = new Subject<SimulatedCheckoutReceipt>();
+    service.simulateCheckout.mockReturnValue(response);
+    view.simulationEnabled.set(true);
+    view.choosePlan(plan);
+    view.choosePaymentMethod('YAPE');
+    view.reviewCheckout();
+    view.confirmSimulatedCheckout();
+    view.confirmSimulatedCheckout();
+    expect(service.simulateCheckout).toHaveBeenCalledTimes(1);
+    response.error(new Error('connection lost'));
+    expect(view.busy()).toBe(false);
+    expect(view.checkoutReceipt()).toBeNull();
+    expect(view.checkoutError()).not.toBe('');
+    view.confirmSimulatedCheckout();
+    expect(service.simulateCheckout.mock.calls[1]).toEqual(service.simulateCheckout.mock.calls[0]);
+  });
+
+  it('leaves subscriptions unchanged when checkout is cancelled and keeps free activation separate', () => {
+    const { view, service } = setup();
+    view.simulationEnabled.set(true);
+    view.choosePlan(plan);
+    view.choosePaymentMethod('CARD');
+    view.selectedPlan.set(null);
+    view.confirmSimulatedCheckout();
+    expect(service.simulateCheckout).not.toHaveBeenCalled();
+    view.subscribePlan(plan);
+    expect(service.subscribe).not.toHaveBeenCalled();
+    view.subscribePlan({ ...plan, monthlyPrice: 0 });
+    expect(service.subscribe).toHaveBeenCalledOnce();
+  });
+
+  it('renders method selection, review and confirmation without collecting bank details', () => {
+    const { service } = setup();
+    const fixture = TestBed.createComponent(Benefits);
+    const view = fixture.componentInstance;
+    vi.spyOn(view, 'loadAll').mockImplementation(() => {});
+    view.loading.set(false);
+    fixture.detectChanges();
+    view.simulationEnabled.set(true);
+    view.choosePlan(plan);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const radios = el.querySelectorAll<HTMLInputElement>('input[type="radio"]');
+    expect(radios.length).toBe(3);
+    expect(el.querySelector('input:not([type="radio"])')).toBeNull();
+    radios[2].click();
+    fixture.detectChanges();
+    const button = (text: string) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
+        (b) => b.textContent?.trim() === text,
+      )!;
+    button('Continuar').click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Tarjeta de prueba');
+    expect(el.textContent).toContain('Resumen de compra');
+    expect(el.textContent).toContain('No se realizará ningún cobro real');
+    expect(service.simulateCheckout).not.toHaveBeenCalled();
+    button('Confirmar pago simulado').click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Compra simulada completada');
   });
 
   it('keeps payment references separate and blocks repeated confirmations while sending', () => {

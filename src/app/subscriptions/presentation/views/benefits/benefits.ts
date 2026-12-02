@@ -7,6 +7,8 @@ import {
   CollectiveBenefitResource,
   PaymentTransactionResource,
   PlanResource,
+  SimulatedCheckoutReceipt,
+  SimulatedPaymentMethod,
   ReferralRewardResource,
   SubscriptionInvitationResource,
   SubscriptionMemberResource,
@@ -35,6 +37,13 @@ export class Benefits {
   readonly busy = signal(false);
   readonly section = signal<'plans' | 'benefits' | 'family'>('plans');
   readonly selectedPlan = signal<PlanResource | null>(null);
+  readonly simulationEnabled = signal(false);
+  readonly paymentMethod = signal<SimulatedPaymentMethod | null>(null);
+  readonly checkoutStep = signal<'method' | 'review'>('method');
+  readonly checkoutError = signal('');
+  readonly checkoutReceipt = signal<SimulatedCheckoutReceipt | null>(null);
+  readonly paymentMethods: SimulatedPaymentMethod[] = ['YAPE', 'PLIN', 'CARD'];
+  private checkoutRequestId = '';
   readonly cancelTarget = signal<string | null>(null);
   readonly currentSubscriptions = computed(() =>
     this.subscriptions().filter(
@@ -78,6 +87,9 @@ export class Benefits {
     effect(() => {
       this.actorContext.revision();
       this.selectedPlan.set(null);
+      this.checkoutReceipt.set(null);
+      this.paymentMethod.set(null);
+      this.checkoutError.set('');
       this.cancelTarget.set(null);
       this.offlineReferences = {};
       untracked(() => this.loadAll());
@@ -89,6 +101,9 @@ export class Benefits {
     const showAllPayments = this.actorContext.isAdmin();
 
     forkJoin({
+      simulation: this.subService
+        .getSimulationAvailability()
+        .pipe(catchError(() => of({ enabled: false }))),
       plans: this.subService.getPlans().pipe(catchError(() => of([]))),
       subscriptions: this.subService.getMySubscriptions().pipe(catchError(() => of([]))),
       payments: this.subService.getPayments(0, 25, showAllPayments).pipe(
@@ -106,6 +121,7 @@ export class Benefits {
       rewards: this.subService.getReferralRewards().pipe(catchError(() => of([]))),
       invitations: this.subService.getInvitations().pipe(catchError(() => of([]))),
     }).subscribe((res) => {
+      this.simulationEnabled.set(res.simulation.enabled);
       this.plans.set(res.plans);
       this.subscriptions.set(res.subscriptions);
       this.payments.set(res.payments);
@@ -132,6 +148,7 @@ export class Benefits {
 
   subscribePlan(plan: PlanResource): void {
     if (this.busy() || this.loading() || this.planUnavailable(plan)) return;
+    if (this.simulationEnabled() && plan.monthlyPrice > 0) return;
     this.busy.set(true);
     this.subService.subscribe(plan.id).subscribe({
       next: () => {
@@ -145,6 +162,74 @@ export class Benefits {
         this.toast.error(extractProblemMessage(err, 'No se pudo crear suscripción.'));
       },
     });
+  }
+
+  choosePlan(plan: PlanResource): void {
+    if (this.busy() || this.loading() || this.planUnavailable(plan)) return;
+    this.selectedPlan.set(plan);
+    this.paymentMethod.set(null);
+    this.checkoutStep.set('method');
+    this.checkoutError.set('');
+    this.checkoutReceipt.set(null);
+    this.checkoutRequestId = crypto.randomUUID();
+  }
+
+  choosePaymentMethod(method: SimulatedPaymentMethod): void {
+    if (this.busy()) return;
+    this.paymentMethod.set(method);
+    this.checkoutError.set('');
+    this.checkoutRequestId = crypto.randomUUID();
+  }
+
+  reviewCheckout(): void {
+    if (!this.busy() && this.selectedPlan() && this.paymentMethod())
+      this.checkoutStep.set('review');
+  }
+
+  paymentMethodLabel(method: SimulatedPaymentMethod): string {
+    return method === 'CARD'
+      ? this.languageService.ui('Tarjeta de prueba')
+      : method === 'YAPE'
+        ? 'Yape'
+        : 'Plin';
+  }
+
+  confirmSimulatedCheckout(): void {
+    const plan = this.selectedPlan();
+    const method = this.paymentMethod();
+    if (
+      this.busy() ||
+      this.loading() ||
+      !this.simulationEnabled() ||
+      !plan ||
+      !method ||
+      this.checkoutStep() !== 'review' ||
+      !this.checkoutRequestId ||
+      this.planUnavailable(plan)
+    )
+      return;
+    this.busy.set(true);
+    this.checkoutError.set('');
+    this.subService
+      .simulateCheckout(plan.id, method, this.checkoutRequestId)
+      .pipe(finalize(() => this.busy.set(false)))
+      .subscribe({
+        next: (receipt) => {
+          this.checkoutReceipt.set(receipt);
+          this.selectedPlan.set(null);
+          this.toast.success(
+            this.languageService.ui('Compra simulada completada. Tu plan está activo.'),
+          );
+          this.loadAll();
+        },
+        error: () => {
+          this.checkoutError.set(
+            this.languageService.ui(
+              'No se pudo confirmar la compra. Puedes reintentar o actualizar para consultar el estado de tu plan.',
+            ),
+          );
+        },
+      });
   }
 
   requestPayment(subId: string): void {

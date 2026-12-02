@@ -49,3 +49,79 @@
 .nx-payment-item .nx-field {
   margin: 12px 0;
 }
+
+.nx-demo-notice {
+  font-weight: 600;
+}
+.nx-checkout-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  list-style: none;
+  padding: 0;
+}
+.nx-checkout-steps [aria-current='step'] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.nx-methods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  border: 0;
+  padding: 12px 0;
+  min-width: 0;
+}
+.nx-methods legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.nx-method {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  border: 2px solid var(--nx-border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.nx-method .nx-muted {
+  grid-column: 2;
+}
+.nx-method-selected {
+  border-color: #2563eb;
+}
+.nx-method:focus-within {
+  outline: 2px solid #2563eb;
+  outline-offset: 3px;
+}
+.nx-order-summary {
+  max-width: 560px;
+}
+.nx-order-summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--nx-border);
+}
+.nx-order-summary dd {
+  margin: 0;
+  text-align: right;
+}
+.nx-checkout-success {
+  border: 2px solid #059669;
+}
+.nx-checkout-error {
+  color: var(--nx-text-primary);
+  font-weight: 600;
+  border-left: 3px solid #ef4444;
+  padding: 8px;
+}
+@media (max-width: 640px) {
+  .nx-methods {
+    grid-template-columns: 1fr;
+  }
+}
