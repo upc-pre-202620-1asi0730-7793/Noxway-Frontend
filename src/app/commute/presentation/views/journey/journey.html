@@ -317,6 +317,14 @@
     </section>
   }
 
+  <app-journey-route
+    [hidden]="loading() || !(activeCommute() || (origin.trim() && destination.trim()))"
+    [origin]="activeCommute()?.origin ?? origin"
+    [destination]="activeCommute()?.destination ?? destination"
+    [transport]="activeCommute()?.transport ?? transport"
+    [accountRevision]="actorContext.revision()"
+  />
+
   <!-- Commute History & Route Ratings -->
   <section class="nx-card">
     <div class="nx-card-header">

@@ -1,3 +1,4 @@
+import { JourneyRoute } from './journey-route';
 import { CommonModule } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -24,7 +25,7 @@ import { extractProblemMessage } from '../../../../shared/infrastructure/problem
 @Component({
   selector: 'app-journey',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReportLocation],
+  imports: [CommonModule, FormsModule, ReportLocation, JourneyRoute],
   templateUrl: './journey.html',
   styleUrl: './journey.css',
 })
