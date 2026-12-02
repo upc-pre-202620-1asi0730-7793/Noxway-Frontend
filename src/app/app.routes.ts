@@ -12,7 +12,6 @@ import { TrustedContacts } from './iam/presentation/views/trusted-contacts/trust
 import { Layout } from './shared/presentation/components/layout/layout';
 import { PageNotFound } from './shared/presentation/views/page-not-found/page-not-found';
 import { Benefits } from './subscriptions/presentation/views/benefits/benefits';
-import { Wellness } from './wellness/presentation/views/wellness/wellness';
 
 export const routes: Routes = [
   {
@@ -41,7 +40,6 @@ export const routes: Routes = [
           import('./community/presentation/views/community/community').then((m) => m.Community),
         title: 'Noxway - Comunidad',
       },
-      { path: 'wellness', component: Wellness, title: 'Noxway - Bienestar' },
       { path: 'benefits', component: Benefits, title: 'Noxway - Beneficios' },
       { path: 'trusted-contacts', component: TrustedContacts, title: 'Noxway - Contactos' },
       { path: 'profile', component: Profile, title: 'Noxway - Perfil' },
