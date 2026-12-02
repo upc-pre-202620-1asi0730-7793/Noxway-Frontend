@@ -11,6 +11,7 @@ import {
 } from '../../../../community/presentation/components/report-location/report-location';
 import {
   CommuteResource,
+  EmergencySeverity,
   SafetyIncidentResource,
   TelemetryPingResource,
 } from '../../../domain/model/commute.entity';
@@ -70,6 +71,8 @@ export class Journey {
   pingSpeed = 34;
   delayMinutes = 15;
   incidentType: 'SOS' | 'DELAY' | 'DEVIATION' | 'OTHER' = 'SOS';
+  readonly incidentSeverity = signal<EmergencySeverity>('CRITICAL');
+  readonly lastPoliceAlert = signal<SafetyIncidentResource | null>(null);
   incidentDescription = '';
 
   // Route rating inline form
@@ -247,22 +250,52 @@ export class Journey {
     });
   }
 
+  selectSeverity(severity: EmergencySeverity): void {
+    this.incidentSeverity.set(severity);
+    if (severity === 'CRITICAL') {
+      this.incidentType = 'SOS';
+    }
+  }
+
+  severityLabel(severity?: string): string {
+    if (severity === 'LOW') return this.languageService.ui('Grado 1 · Preventivo');
+    if (severity === 'CRITICAL') return this.languageService.ui('Grado 3 · Crítico');
+    return this.languageService.ui('Grado 2 · Urgente');
+  }
+
   triggerIncident(): void {
     const active = this.activeCommute();
     if (!active) return;
 
-    const description = this.incidentDescription.trim() || `Alerta ${this.incidentType} reportada`;
+    const severity = this.incidentSeverity();
+    const description =
+      this.incidentDescription.trim() ||
+      `Ping ${this.severityLabel(severity)} (${this.incidentType})`;
+    const lat = Number(this.pingLat);
+    const lon = Number(this.pingLng);
     this.busy.set(true);
     this.commuteService
       .triggerIncident(active.id, {
         type: this.incidentType,
+        severity,
         description,
+        ...(Number.isFinite(lat) && Number.isFinite(lon) ? { latitude: lat, longitude: lon } : {}),
       })
       .subscribe({
-        next: () => {
+        next: (created) => {
           this.busy.set(false);
           this.incidentDescription = '';
-          this.toast.error(`Incidente ${this.incidentType} emitido a contactos de confianza`);
+          if (created.policeDispatched && created.notifiedPoliceStation) {
+            this.lastPoliceAlert.set(created);
+            this.toast.error(
+              `ALERTA CRÍTICA enviada al familiar asociado y a ${created.notifiedPoliceStation} (${created.policeDistanceKm ?? 0} km)`,
+            );
+          } else {
+            this.lastPoliceAlert.set(null);
+            this.toast.error(
+              `Ping ${this.severityLabel(severity)} emitido al familiar asociado`,
+            );
+          }
           this.loadActiveDetails(active.id);
         },
         error: (err) => {

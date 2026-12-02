@@ -100,9 +100,56 @@
           </button>
         </div>
 
-        <!-- Incident / SOS Box -->
+        <!-- Incident / 3-Tier Emergency Ping Box -->
         <div class="nx-card nx-subcard">
-          <h4 class="nx-card-title">{{ languageService.ui('Emitir Alerta / Incidente SOS') }}</h4>
+          <div class="nx-card-header">
+            <h4 class="nx-card-title">{{ languageService.ui('Ping de Emergencia (3 Grados de Importancia)') }}</h4>
+            <span
+              class="nx-badge"
+              [class.nx-badge-blue]="incidentSeverity() === 'LOW'"
+              [class.nx-badge-amber]="incidentSeverity() === 'MEDIUM'"
+              [class.nx-badge-red]="incidentSeverity() === 'CRITICAL'">
+              {{ severityLabel(incidentSeverity()) }}
+            </span>
+          </div>
+
+          <div class="nx-severity-grid" role="radiogroup" [attr.aria-label]="languageService.ui('Grado de importancia')">
+            <button
+              type="button"
+              class="nx-severity-card nx-severity-low"
+              [class.active]="incidentSeverity() === 'LOW'"
+              (click)="selectSeverity('LOW')">
+              <strong>{{ languageService.ui('Grado 1 · Preventivo') }}</strong>
+              <span>{{ languageService.ui('Aviso solo al familiar asociado') }}</span>
+            </button>
+            <button
+              type="button"
+              class="nx-severity-card nx-severity-medium"
+              [class.active]="incidentSeverity() === 'MEDIUM'"
+              (click)="selectSeverity('MEDIUM')">
+              <strong>{{ languageService.ui('Grado 2 · Urgente') }}</strong>
+              <span>{{ languageService.ui('Alerta prioritaria al familiar') }}</span>
+            </button>
+            <button
+              type="button"
+              class="nx-severity-card nx-severity-critical"
+              [class.active]="incidentSeverity() === 'CRITICAL'"
+              (click)="selectSeverity('CRITICAL')">
+              <strong>{{ languageService.ui('Grado 3 · Crítico SOS') }}</strong>
+              <span>{{ languageService.ui('Familiar + Policía más cercana') }}</span>
+            </button>
+          </div>
+
+          @if (lastPoliceAlert(); as policeAlert) {
+            <div class="nx-police-banner" role="status">
+              <strong>{{ languageService.ui('Despacho policial activado') }}:</strong>
+              {{ policeAlert.notifiedPoliceStation }}
+              @if (policeAlert.policeDistanceKm != null) {
+                <span>({{ policeAlert.policeDistanceKm | number: '1.2-2' }} km · PNP 105)</span>
+              }
+            </div>
+          }
+
           <div class="nx-form-grid">
             <div class="nx-field">
               <label class="nx-label" for="j-inc-type">{{ languageService.ui('Tipo') }}</label>
@@ -123,11 +170,15 @@
                 id="j-inc-desc"
                 class="nx-input"
                 [(ngModel)]="incidentDescription"
-                placeholder="Ej. Parada inesperada por poca iluminación" />
+                placeholder="Ej. Parada inesperada o situación de peligro" />
             </div>
           </div>
           <button type="button" class="nx-btn nx-btn-danger nx-btn-sm" [disabled]="busy()" (click)="triggerIncident()">
-            {{ languageService.ui('Disparar Alerta') }}
+            {{
+              incidentSeverity() === 'CRITICAL'
+                ? languageService.ui('Emitir Ping Crítico (Familiar + Policía)')
+                : languageService.ui('Emitir Ping de Emergencia')
+            }}
           </button>
         </div>
       </div>
@@ -167,8 +218,26 @@
               @for (inc of incidents(); track inc.id) {
                 <div class="nx-list-item">
                   <div>
-                    <strong>{{ languageService.code(inc.type) }}</strong>
+                    <div class="nx-actions">
+                      <strong>{{ languageService.code(inc.type) }}</strong>
+                      <span
+                        class="nx-badge"
+                        [class.nx-badge-blue]="inc.severity === 'LOW'"
+                        [class.nx-badge-amber]="inc.severity === 'MEDIUM'"
+                        [class.nx-badge-red]="inc.severity === 'CRITICAL'">
+                        {{ severityLabel(inc.severity) }}
+                      </span>
+                    </div>
                     <div class="nx-muted">{{ inc.description }}</div>
+                    @if (inc.policeDispatched && inc.notifiedPoliceStation) {
+                      <div class="nx-police-meta">
+                        {{ languageService.ui('Policía alertada') }}:
+                        <strong>{{ inc.notifiedPoliceStation }}</strong>
+                        @if (inc.policeDistanceKm != null) {
+                          <span>({{ inc.policeDistanceKm | number: '1.2-2' }} km)</span>
+                        }
+                      </div>
+                    }
                   </div>
                   <div class="nx-actions">
                     <span
