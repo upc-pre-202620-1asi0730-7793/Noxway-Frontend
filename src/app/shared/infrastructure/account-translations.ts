@@ -11,7 +11,6 @@ export const accountTranslations: Readonly<Record<string, string>> = {
   "Código de seguridad": "Security code",
   "Vencimiento (MM/AA)": "Expiry (MM/YY)",
   "Número de tarjeta": "Card number",
-  "Ingresa datos ficticios para esta tarjeta.": "Enter fictitious details for this card.",
   "Proceso de compra": "Checkout process",
   "Método de pago": "Payment method",
   "Confirmar compra": "Confirm purchase",
