@@ -202,13 +202,16 @@ describe('Simplified plans and payments', () => {
     expect(button('Continuar').disabled).toBe(false);
     button('Continuar').click();
     fixture.detectChanges();
-    expect(el.textContent).toContain('Tarjeta de prueba');
+    expect(el.textContent).toContain('Tarjeta');
     expect(el.textContent).toContain('Resumen de compra');
+    expect(el.textContent).toContain('IGV incluido (18 %)');
+    expect(el.textContent).toContain('S/ 1.83');
+    expect(view.includedIgv(25)).toBe(3.81);
     expect(view.card.number).toBe('');
     expect(service.simulateCheckout).not.toHaveBeenCalled();
-    button('Confirmar pago simulado').click();
+    button('Confirmar pago').click();
     fixture.detectChanges();
-    expect(el.textContent).toContain('Compra simulada completada');
+    expect(el.textContent).toContain('Compra completada');
   });
 
   it('keeps payment references separate and blocks repeated confirmations while sending', () => {

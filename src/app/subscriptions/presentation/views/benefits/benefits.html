@@ -48,9 +48,7 @@
 
   @if (checkoutReceipt(); as receipt) {
     <section class="nx-card nx-checkout-success" role="status">
-      <span class="nx-badge nx-badge-emerald">{{
-        languageService.ui('Compra simulada completada')
-      }}</span>
+      <span class="nx-badge nx-badge-emerald">{{ languageService.ui('Compra completada') }}</span>
       <h3>{{ receipt.planName }} · {{ languageService.ui('Plan activado') }}</h3>
       <p>
         {{ paymentMethodLabel(receipt.method) }} · S/ {{ receipt.amount | number: '1.2-2' }} ·
@@ -142,13 +140,9 @@
                 </fieldset>
                 @if (paymentMethod() === 'CARD') {
                   <fieldset class="nx-card-fields">
-                    <legend>{{ languageService.ui('Datos de tarjeta de prueba') }}</legend>
+                    <legend>{{ languageService.ui('Datos de la tarjeta') }}</legend>
                     <p class="nx-muted">
-                      {{
-                        languageService.ui(
-                          'Ingresa datos ficticios para esta tarjeta.'
-                        )
-                      }}
+                      {{ languageService.ui('Ingresa datos ficticios para esta tarjeta.') }}
                     </p>
                     <div class="nx-grid-2">
                       <label class="nx-field">
@@ -241,18 +235,24 @@
                     <dd>{{ languageService.ui('30 días, sin renovación automática') }}</dd>
                   </div>
                   <div>
-                    <dt>{{ languageService.ui('Total de prueba') }}</dt>
+                    <dt>{{ languageService.ui('Subtotal') }}</dt>
+                    <dd>
+                      S/ {{ plan.monthlyPrice - includedIgv(plan.monthlyPrice) | number: '1.2-2' }}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{{ languageService.ui('IGV incluido (18 %)') }}</dt>
+                    <dd>S/ {{ includedIgv(plan.monthlyPrice) | number: '1.2-2' }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ languageService.ui('Total') }}</dt>
                     <dd>
                       <strong>S/ {{ plan.monthlyPrice | number: '1.2-2' }}</strong>
                     </dd>
                   </div>
                 </dl>
                 <p>
-                  {{
-                    languageService.ui(
-                      'Al confirmar, se aprobará el pago de prueba y se activará tu plan.'
-                    )
-                  }}
+                  {{ languageService.ui('Al confirmar el pago se activará tu plan.') }}
                 </p>
                 @if (checkoutError()) {
                   <p class="nx-checkout-error" role="alert">{{ checkoutError() }}</p>
@@ -264,7 +264,7 @@
                     [disabled]="busy()"
                     (click)="confirmSimulatedCheckout()"
                   >
-                    {{ languageService.ui(busy() ? 'Confirmando...' : 'Confirmar pago simulado') }}
+                    {{ languageService.ui(busy() ? 'Confirmando...' : 'Confirmar pago') }}
                   </button>
                   <button
                     type="button"
@@ -444,7 +444,7 @@
             {{
               languageService.ui(
                 simulationEnabled()
-                  ? 'Las compras de prueba se guardan en el historial como pagos simulados.'
+                  ? 'Consulta tus pagos en el historial.'
                   : actorContext.isAdmin()
                     ? 'Confirma solo los pagos que hayas comprobado. Cada pago tiene su propia referencia.'
                     : 'Los pagos se realizan fuera de la aplicación. Conserva tu comprobante para la validación del administrador.'

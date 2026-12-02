@@ -205,9 +205,13 @@ export class Benefits {
     this.checkoutStep.set('review');
   }
 
+  includedIgv(total: number): number {
+    return Math.round((Math.round(total * 100) * 18) / 118) / 100;
+  }
+
   paymentMethodLabel(method: SimulatedPaymentMethod): string {
     return method === 'CARD'
-      ? this.languageService.ui('Tarjeta de prueba')
+      ? this.languageService.ui('Tarjeta')
       : method === 'YAPE'
         ? 'Yape'
         : 'Plin';
@@ -236,9 +240,7 @@ export class Benefits {
         next: (receipt) => {
           this.checkoutReceipt.set(receipt);
           this.selectedPlan.set(null);
-          this.toast.success(
-            this.languageService.ui('Compra simulada completada. Tu plan está activo.'),
-          );
+          this.toast.success(this.languageService.ui('Compra completada. Tu plan está activo.'));
           this.loadAll();
         },
         error: () => {
