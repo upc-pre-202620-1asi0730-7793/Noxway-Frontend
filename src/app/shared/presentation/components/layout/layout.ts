@@ -15,6 +15,7 @@ import { NavigationEnd, Router, RouterModule, RoutesRecognized } from '@angular/
 import { catchError, filter, forkJoin, of } from 'rxjs';
 import { CommuteService } from '../../../../commute/infrastructure/commute.service';
 import { CompanionService } from '../../../../companion/infrastructure/companion.service';
+import { IamService } from '../../../../iam/infrastructure/iam.service';
 import { SessionService } from '../../../../iam/infrastructure/session.service';
 import { UserProfileService } from '../../../../iam/infrastructure/user-profile.service';
 import { ActorContextService } from '../../../infrastructure/actor-context.service';
@@ -55,6 +56,7 @@ const TITLE_KEYS: Record<string, string> = {
 export class Layout implements OnInit, OnDestroy {
   readonly router = inject(Router);
   readonly session = inject(SessionService);
+  readonly iamService = inject(IamService);
   readonly actorContext = inject(ActorContextService);
   readonly languageService = inject(LanguageService);
   readonly themeService = inject(ThemeService);
@@ -182,11 +184,20 @@ export class Layout implements OnInit, OnDestroy {
   syncShellContext(): void {
     this.session.loadProfile().pipe(catchError(() => of(null))).subscribe();
 
+    const loadWorker = !this.isCompanion() || this.actorContext.isAdmin();
+    const loadCompanion = this.isCompanion() || this.actorContext.isAdmin();
+
     forkJoin({
       directory: this.profileService.getDirectory().pipe(catchError(() => of([]))),
-      commutes: this.commuteService.getMyCommutes(0, 5).pipe(catchError(() => of(null))),
-      live: this.companionService.getLiveMonitoring().pipe(catchError(() => of([]))),
-      alerts: this.companionService.getAlerts(0, 5).pipe(catchError(() => of(null))),
+      commutes: loadWorker
+        ? this.commuteService.getMyCommutes(0, 5).pipe(catchError(() => of(null)))
+        : of(null),
+      live: loadCompanion
+        ? this.companionService.getLiveMonitoring().pipe(catchError(() => of([])))
+        : of([]),
+      alerts: loadCompanion
+        ? this.companionService.getAlerts(0, 5).pipe(catchError(() => of(null)))
+        : of(null),
     }).subscribe(({ directory, commutes, live, alerts }) => {
       this.actorContext.syncDirectory(directory);
       this.session.bindPortal(this.isCompanion());
@@ -219,6 +230,12 @@ export class Layout implements OnInit, OnDestroy {
   onRefreshClick(): void {
     this.syncShellContext();
     this.actorContext.setActor(this.actorContext.activeActorId());
+  }
+
+  onSignOutClick(): void {
+    this.iamService.signOut().subscribe(() => {
+      void this.router.navigateByUrl('/login');
+    });
   }
 
   private formatTime(withSeconds = false): string {

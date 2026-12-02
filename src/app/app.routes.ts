@@ -6,7 +6,8 @@ import { CompanionInvitations } from './companion/presentation/views/companion-i
 import { CompanionLive } from './companion/presentation/views/companion-live/companion-live';
 import { CompanionProfile } from './companion/presentation/views/companion-profile/companion-profile';
 import { Dashboard } from './dashboard/presentation/views/dashboard/dashboard';
-import { authGuard } from './iam/infrastructure/session.guard';
+import { authGuard, guestGuard } from './iam/infrastructure/session.guard';
+import { Login } from './iam/presentation/views/login/login';
 import { Profile } from './iam/presentation/views/profile/profile';
 import { TrustedContacts } from './iam/presentation/views/trusted-contacts/trusted-contacts';
 import { Layout } from './shared/presentation/components/layout/layout';
@@ -14,6 +15,19 @@ import { PageNotFound } from './shared/presentation/views/page-not-found/page-no
 import { Benefits } from './subscriptions/presentation/views/benefits/benefits';
 
 export const routes: Routes = [
+  {
+    path: 'login',
+    component: Login,
+    canActivate: [guestGuard],
+    title: 'Noxway - Iniciar Sesión',
+  },
+  {
+    path: 'register',
+    component: Login,
+    canActivate: [guestGuard],
+    data: { mode: 'signup' },
+    title: 'Noxway - Crear Cuenta',
+  },
   {
     path: '',
     component: Layout,
@@ -44,8 +58,6 @@ export const routes: Routes = [
       { path: 'trusted-contacts', component: TrustedContacts, title: 'Noxway - Contactos' },
       { path: 'profile', component: Profile, title: 'Noxway - Perfil' },
       { path: 'access', redirectTo: 'dashboard', pathMatch: 'full' },
-      { path: 'login', redirectTo: 'dashboard', pathMatch: 'full' },
-      { path: 'register', redirectTo: 'dashboard', pathMatch: 'full' },
       {
         path: 'companion',
         children: [
