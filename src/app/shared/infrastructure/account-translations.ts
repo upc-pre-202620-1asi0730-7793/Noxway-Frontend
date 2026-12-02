@@ -215,6 +215,8 @@ export const accountTranslations: Readonly<Record<string, string>> = {
   "Reportar peligro": "Report a hazard",
   "Solo abiertos 24 horas": "Open 24 hours only",
   "Radio de búsqueda: 3 km": "Search radius: 3 km",
+  "Puntos en el área visible del mapa": "Places in the visible map area",
+  "Mostrar más lugares": "Show more places",
   "Aviso de seguridad de tu cuenta": "Safety notice from your account",
   "Abierto 24 horas": "Open 24 hours",
   "Horario sin confirmar": "Hours not confirmed",
