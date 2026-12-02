@@ -43,6 +43,7 @@ export class Benefits {
   readonly checkoutError = signal('');
   readonly checkoutReceipt = signal<SimulatedCheckoutReceipt | null>(null);
   readonly paymentMethods: SimulatedPaymentMethod[] = ['YAPE', 'PLIN', 'CARD'];
+  card = { holder: '', number: '', expiry: '', cvv: '' };
   private checkoutRequestId = '';
   readonly cancelTarget = signal<string | null>(null);
   readonly currentSubscriptions = computed(() =>
@@ -86,6 +87,7 @@ export class Benefits {
   constructor() {
     effect(() => {
       this.actorContext.revision();
+      this.clearCard();
       this.selectedPlan.set(null);
       this.checkoutReceipt.set(null);
       this.paymentMethod.set(null);
@@ -166,6 +168,7 @@ export class Benefits {
 
   choosePlan(plan: PlanResource): void {
     if (this.busy() || this.loading() || this.planUnavailable(plan)) return;
+    this.clearCard();
     this.selectedPlan.set(plan);
     this.paymentMethod.set(null);
     this.checkoutStep.set('method');
@@ -176,14 +179,30 @@ export class Benefits {
 
   choosePaymentMethod(method: SimulatedPaymentMethod): void {
     if (this.busy()) return;
+    this.clearCard();
     this.paymentMethod.set(method);
     this.checkoutError.set('');
     this.checkoutRequestId = crypto.randomUUID();
   }
 
+  clearCard(): void {
+    this.card = { holder: '', number: '', expiry: '', cvv: '' };
+  }
+
+  cardIsValid(): boolean {
+    return (
+      this.card.holder.trim().length >= 2 &&
+      this.card.number.replace(/ /g, '') === '4242424242424242' &&
+      /^(0[1-9]|1[0-2])\/\d{2}$/.test(this.card.expiry) &&
+      /^\d{3}$/.test(this.card.cvv)
+    );
+  }
+
   reviewCheckout(): void {
-    if (!this.busy() && this.selectedPlan() && this.paymentMethod())
-      this.checkoutStep.set('review');
+    if (this.busy() || !this.selectedPlan() || !this.paymentMethod()) return;
+    if (this.paymentMethod() === 'CARD' && !this.cardIsValid()) return;
+    this.clearCard();
+    this.checkoutStep.set('review');
   }
 
   paymentMethodLabel(method: SimulatedPaymentMethod): string {

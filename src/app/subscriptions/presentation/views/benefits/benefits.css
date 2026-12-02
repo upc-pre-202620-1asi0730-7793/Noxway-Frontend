@@ -50,9 +50,6 @@
   margin: 12px 0;
 }
 
-.nx-demo-notice {
-  font-weight: 600;
-}
 .nx-checkout-steps {
   display: flex;
   flex-wrap: wrap;
@@ -86,9 +83,6 @@
   border: 2px solid var(--nx-border);
   border-radius: 12px;
   cursor: pointer;
-}
-.nx-method .nx-muted {
-  grid-column: 2;
 }
 .nx-method-selected {
   border-color: #2563eb;
@@ -124,4 +118,14 @@
   .nx-methods {
     grid-template-columns: 1fr;
   }
+}
+
+.nx-card-fields {
+  border: 0;
+  padding: 12px 0;
+  margin: 0;
+  min-width: 0;
+}
+.nx-card-fields legend {
+  font-weight: 600;
 }

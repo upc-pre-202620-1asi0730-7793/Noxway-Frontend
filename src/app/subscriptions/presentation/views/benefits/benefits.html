@@ -56,13 +56,6 @@
         {{ paymentMethodLabel(receipt.method) }} · S/ {{ receipt.amount | number: '1.2-2' }} ·
         {{ languageService.ui('Vence') }} {{ receipt.endsAt | date: 'shortDate' }}
       </p>
-      <p>
-        {{
-          languageService.ui(
-            'No se ha realizado ningún cobro real. Ya puedes usar los beneficios de tu plan.'
-          )
-        }}
-      </p>
       <div class="nx-actions">
         <button
           type="button"
@@ -117,9 +110,6 @@
               {{ languageService.ui('al mes') }}
             </h4>
             @if (plan.monthlyPrice > 0 && simulationEnabled()) {
-              <p class="nx-demo-notice">
-                {{ languageService.ui('Pago simulado. No se realizará ningún cobro real.') }}
-              </p>
               <ol
                 class="nx-checkout-steps"
                 [attr.aria-label]="languageService.ui('Proceso de compra')"
@@ -147,28 +137,85 @@
                         (change)="choosePaymentMethod(method)"
                       />
                       <strong>{{ paymentMethodLabel(method) }}</strong>
-                      <span class="nx-muted">{{
-                        languageService.ui(
-                          method === 'CARD'
-                            ? 'Tarjeta ficticia terminada en 4242'
-                            : 'Billetera de prueba'
-                        )
-                      }}</span>
                     </label>
                   }
                 </fieldset>
-                <p class="nx-muted">
-                  {{
-                    languageService.ui(
-                      'No necesitas abrir otra aplicación ni ingresar datos personales o bancarios.'
-                    )
-                  }}
-                </p>
+                @if (paymentMethod() === 'CARD') {
+                  <fieldset class="nx-card-fields">
+                    <legend>{{ languageService.ui('Datos de tarjeta de prueba') }}</legend>
+                    <p class="nx-muted">
+                      {{
+                        languageService.ui(
+                          'Usa el número de prueba 4242 4242 4242 4242 y los datos de ejemplo.'
+                        )
+                      }}
+                    </p>
+                    <div class="nx-grid-2">
+                      <label class="nx-field">
+                        <span class="nx-label">{{ languageService.ui('Titular') }}</span>
+                        <input
+                          class="nx-input"
+                          type="text"
+                          inputmode="text"
+                          autocomplete="off"
+                          maxlength="60"
+                          placeholder="ANA PEREZ"
+                          [(ngModel)]="card.holder"
+                        />
+                      </label>
+
+                      <label class="nx-field">
+                        <span class="nx-label">{{ languageService.ui('Número de tarjeta') }}</span>
+                        <input
+                          class="nx-input"
+                          type="text"
+                          inputmode="numeric"
+                          autocomplete="off"
+                          maxlength="19"
+                          placeholder="4242 4242 4242 4242"
+                          [(ngModel)]="card.number"
+                        />
+                      </label>
+
+                      <label class="nx-field">
+                        <span class="nx-label">{{
+                          languageService.ui('Vencimiento (MM/AA)')
+                        }}</span>
+                        <input
+                          class="nx-input"
+                          type="text"
+                          inputmode="numeric"
+                          autocomplete="off"
+                          maxlength="5"
+                          placeholder="12/30"
+                          [(ngModel)]="card.expiry"
+                        />
+                      </label>
+
+                      <label class="nx-field">
+                        <span class="nx-label">{{
+                          languageService.ui('Código de seguridad')
+                        }}</span>
+                        <input
+                          class="nx-input"
+                          type="password"
+                          inputmode="numeric"
+                          autocomplete="off"
+                          maxlength="3"
+                          placeholder="123"
+                          [(ngModel)]="card.cvv"
+                        />
+                      </label>
+                    </div>
+                  </fieldset>
+                }
                 <div class="nx-actions">
                   <button
                     type="button"
                     class="nx-btn nx-btn-primary"
-                    [disabled]="busy() || !paymentMethod()"
+                    [disabled]="
+                      busy() || !paymentMethod() || (paymentMethod() === 'CARD' && !cardIsValid())
+                    "
                     (click)="reviewCheckout()"
                   >
                     {{ languageService.ui('Continuar') }}
@@ -177,7 +224,7 @@
                     type="button"
                     class="nx-btn nx-btn-secondary"
                     [disabled]="busy()"
-                    (click)="selectedPlan.set(null)"
+                    (click)="clearCard(); selectedPlan.set(null)"
                   >
                     {{ languageService.ui('Cancelar') }}
                   </button>
@@ -235,7 +282,7 @@
                     type="button"
                     class="nx-btn nx-btn-secondary"
                     [disabled]="busy()"
-                    (click)="selectedPlan.set(null)"
+                    (click)="clearCard(); selectedPlan.set(null)"
                   >
                     {{ languageService.ui('Cancelar') }}
                   </button>
@@ -250,9 +297,6 @@
                       : 'Este plan es gratuito y no requiere un pago.'
                   )
                 }}
-              </p>
-              <p class="nx-muted">
-                {{ languageService.ui('Esta acción no realiza un cobro automático.') }}
               </p>
               <div class="nx-actions">
                 <button
@@ -271,7 +315,7 @@
                   type="button"
                   class="nx-btn nx-btn-secondary"
                   [disabled]="busy()"
-                  (click)="selectedPlan.set(null)"
+                  (click)="clearCard(); selectedPlan.set(null)"
                 >
                   {{ languageService.ui('Volver') }}
                 </button>

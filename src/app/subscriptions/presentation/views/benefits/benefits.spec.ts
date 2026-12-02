@@ -118,6 +118,13 @@ describe('Simplified plans and payments', () => {
       view.choosePaymentMethod(method);
       view.confirmSimulatedCheckout();
       expect(service.simulateCheckout).not.toHaveBeenCalled();
+      if (method === 'CARD')
+        view.card = {
+          holder: 'Ana Perez',
+          number: '4242 4242 4242 4242',
+          expiry: '12/30',
+          cvv: '123',
+        };
       view.reviewCheckout();
       view.confirmSimulatedCheckout();
       expect(service.simulateCheckout).toHaveBeenCalledExactlyOnceWith(
@@ -165,7 +172,7 @@ describe('Simplified plans and payments', () => {
     expect(service.subscribe).toHaveBeenCalledOnce();
   });
 
-  it('renders method selection, review and confirmation without collecting bank details', () => {
+  it('renders method selection, review and confirmation with editable test card details', () => {
     const { service } = setup();
     const fixture = TestBed.createComponent(Benefits);
     const view = fixture.componentInstance;
@@ -185,11 +192,19 @@ describe('Simplified plans and payments', () => {
       Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find(
         (b) => b.textContent?.trim() === text,
       )!;
+    expect(button('Continuar').disabled).toBe(true);
+    const fields = el.querySelectorAll<HTMLInputElement>('.nx-card-fields input');
+    for (const [index, value] of ['Ana Perez', '4242 4242 4242 4242', '12/30', '123'].entries()) {
+      fields[index].value = value;
+      fields[index].dispatchEvent(new Event('input'));
+    }
+    fixture.detectChanges();
+    expect(button('Continuar').disabled).toBe(false);
     button('Continuar').click();
     fixture.detectChanges();
     expect(el.textContent).toContain('Tarjeta de prueba');
     expect(el.textContent).toContain('Resumen de compra');
-    expect(el.textContent).toContain('No se realizará ningún cobro real');
+    expect(view.card.number).toBe('');
     expect(service.simulateCheckout).not.toHaveBeenCalled();
     button('Confirmar pago simulado').click();
     fixture.detectChanges();
