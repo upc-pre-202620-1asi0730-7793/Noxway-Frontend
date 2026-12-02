@@ -13,12 +13,10 @@ if (!getTestBed().platform) {
 
 describe('IamService', () => {
   beforeEach(() => {
-    localStorage.clear();
     TestBed.resetTestingModule();
   });
 
   afterEach(() => {
-    localStorage.clear();
     TestBed.resetTestingModule();
   });
 

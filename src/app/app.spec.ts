@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ɵresolveComponentResources as resolveComponentResources } from '@angular/core';
 import { getTestBed, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
@@ -16,12 +16,10 @@ if (!getTestBed().platform) {
 
 describe('App & Enforced IAM Guard', () => {
   beforeEach(() => {
-    localStorage.clear();
     TestBed.resetTestingModule();
   });
 
   afterEach(() => {
-    localStorage.clear();
     TestBed.resetTestingModule();
   });
 
@@ -51,21 +49,23 @@ describe('App & Enforced IAM Guard', () => {
   });
 
   it('allows authenticated workers and routes trusted contacts from /dashboard to /companion/live', () => {
-    localStorage.setItem(
-      'noxway_auth_session',
-      JSON.stringify({
-        accountId: '00000000-0000-0000-0000-000000000201',
-        email: 'rosa.paredes@noxway.pe',
-        fullName: 'Rosa Paredes',
-        role: 'TRUSTED_CONTACT',
-        accessToken: 'jwt-token',
-      }),
-    );
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     const router = TestBed.inject(Router);
     const iam = TestBed.inject(IamService);
+    const httpMock = TestBed.inject(HttpTestingController);
+
+    iam.signIn({ email: 'rosa.paredes@noxway.pe', password: 'NoxwayPreview!2026' }).subscribe();
+    httpMock.expectOne('/api/v1/auth/sign-in').flush({
+      accountId: '00000000-0000-0000-0000-000000000201',
+      email: 'rosa.paredes@noxway.pe',
+      fullName: 'Rosa Paredes',
+      role: 'TRUSTED_CONTACT',
+      accessToken: 'jwt-token',
+    });
+    httpMock.verify();
+
     expect(iam.isAuthenticated()).toBe(true);
 
     const dashboardRedirect = TestBed.runInInjectionContext(() =>
@@ -77,5 +77,6 @@ describe('App & Enforced IAM Guard', () => {
       authGuard({} as ActivatedRouteSnapshot, { url: '/companion/live' } as RouterStateSnapshot),
     );
     expect(companionAllowed).toBe(true);
+    iam.clearSession();
   });
 });
