@@ -74,9 +74,12 @@ export class ActorContextService {
   private readonly personasSignal = signal<DemoPersona[]>([...DEMO_PERSONAS]);
 
   private readonly actorIdSignal = signal<string>(this.readStoredActorId());
+  private readonly authenticatedPersonaSignal = signal<DemoPersona | null>(null);
   private readonly revisionSignal = signal<number>(0);
 
-  readonly activeActorId = this.actorIdSignal.asReadonly();
+  readonly activeActorId = computed(
+    () => this.authenticatedPersonaSignal()?.id ?? this.actorIdSignal(),
+  );
   readonly revision = this.revisionSignal.asReadonly();
 
   get personas(): readonly DemoPersona[] {
@@ -85,7 +88,9 @@ export class ActorContextService {
 
   readonly activePersona = computed<DemoPersona>(
     () =>
-      this.personasSignal().find((p) => p.id === this.actorIdSignal()) ?? this.personasSignal()[0],
+      this.authenticatedPersonaSignal() ??
+      this.personasSignal().find((p) => p.id === this.actorIdSignal()) ??
+      this.personasSignal()[0],
   );
 
   readonly isAdmin = computed(() => this.activePersona().role === 'ADMIN');
@@ -96,11 +101,62 @@ export class ActorContextService {
     return this.personasSignal().find((persona) => persona.role === role);
   }
 
+  setAuthenticatedActor(user: {
+    accountId: string;
+    fullName: string;
+    email: string;
+    role: string;
+  }): void {
+    const normalizedRole: PersonaRole =
+      user.role === 'ADMIN' || user.role === 'MODERATOR'
+        ? 'ADMIN'
+        : user.role === 'TRUSTED_CONTACT'
+          ? 'TRUSTED_CONTACT'
+          : 'WORKER';
+    const defaultRoute =
+      normalizedRole === 'TRUSTED_CONTACT'
+        ? '/companion/live'
+        : normalizedRole === 'ADMIN'
+          ? '/community'
+          : '/dashboard';
+    const rolePrefixEs =
+      normalizedRole === 'ADMIN'
+        ? 'Admin / Moderador'
+        : normalizedRole === 'TRUSTED_CONTACT'
+          ? 'Contacto'
+          : 'Trabajador';
+    const rolePrefixEn =
+      normalizedRole === 'ADMIN'
+        ? 'Admin / Moderator'
+        : normalizedRole === 'TRUSTED_CONTACT'
+          ? 'Companion'
+          : 'Worker';
+
+    this.authenticatedPersonaSignal.set({
+      id: user.accountId,
+      name: user.fullName || user.email,
+      email: user.email,
+      role: normalizedRole,
+      labelEs: `${rolePrefixEs} · ${user.fullName || user.email}`,
+      labelEn: `${rolePrefixEn} · ${user.fullName || user.email}`,
+      defaultRoute,
+    });
+    this.actorIdSignal.set(user.accountId);
+    this.revisionSignal.update((n) => n + 1);
+  }
+
+  clearAuthenticatedActor(): void {
+    this.authenticatedPersonaSignal.set(null);
+    this.revisionSignal.update((n) => n + 1);
+  }
+
   /**
-   * Ensures each portal runs under its single dedicated open profile:
-   * Jorge Luis Huaman (WORKER) in the Worker portal and Rosa Elena Paredes Morales (TRUSTED_CONTACT) in the Companion portal.
+   * Ensures each portal runs under its single dedicated open profile when IAM is not authenticated.
    */
   syncPortal(isCompanion: boolean): boolean {
+    if (this.authenticatedPersonaSignal() !== null) {
+      return false;
+    }
     const targetId = isCompanion ? DEFAULT_COMPANION_ACTOR_ID : DEFAULT_WORKER_ACTOR_ID;
     const targetRole: PersonaRole = isCompanion ? 'TRUSTED_CONTACT' : 'WORKER';
     const targetPersona =
