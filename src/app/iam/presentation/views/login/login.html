@@ -1,0 +1,325 @@
+<div class="nx-auth-shell">
+  <header class="nx-auth-topbar">
+    <div class="nx-auth-brand">
+      <img src="LogoNovctiva.png" alt="Noxway" class="nx-auth-logo" />
+      <div>
+        <h1 class="nx-auth-brand-title">Noxway</h1>
+        <span class="nx-auth-brand-sub">
+          {{ languageService.ui('Red de seguridad de día y de noche') }}
+        </span>
+      </div>
+    </div>
+
+    <div class="nx-auth-controls">
+      <button
+        type="button"
+        class="nx-btn nx-btn-secondary nx-btn-sm"
+        (click)="themeService.toggle()">
+        <mat-icon class="nx-inline-icon">{{ themeService.isDark() ? 'light_mode' : 'dark_mode' }}</mat-icon>
+        <span>{{ themeService.isDark() ? languageService.t('topbar.dayMode') : languageService.t('topbar.nightMode') }}</span>
+      </button>
+      <app-language-switcher />
+    </div>
+  </header>
+
+  <main class="nx-auth-main">
+    <section class="nx-auth-hero">
+      <span class="nx-badge nx-badge-blue">IAM · JWT + BCrypt</span>
+      <h2 class="nx-auth-headline">
+        {{ languageService.ui('Protección inteligente para cada traslado nocturno y diurno') }}
+      </h2>
+      <p class="nx-auth-lead">
+        {{
+          languageService.ui(
+            'Conecta trabajadores con su red de confianza familiar, comparte telemetría GPS en vivo y activa alertas de emergencia de 3 grados con despacho a la comisaría más cercana.'
+          )
+        }}
+      </p>
+
+      <div class="nx-auth-feature-list">
+        <div class="nx-auth-feature">
+          <mat-icon>shield</mat-icon>
+          <div>
+            <strong>{{ languageService.ui('Autenticación verificada por rol') }}</strong>
+            <div class="nx-muted">
+              {{ languageService.ui('Acceso seguro para Trabajadores, Contactos de Confianza y Moderadores.') }}
+            </div>
+          </div>
+        </div>
+        <div class="nx-auth-feature">
+          <mat-icon>emergency_share</mat-icon>
+          <div>
+            <strong>{{ languageService.ui('Ping de emergencia en 3 grados') }}</strong>
+            <div class="nx-muted">
+              {{ languageService.ui('El Grado 3 Crítico notifica al familiar asociado y a la Comisaría PNP más cercana.') }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="nx-card nx-auth-demo-card">
+        <div class="nx-card-header">
+          <strong class="nx-kpi-label">{{ languageService.ui('Credenciales rápidas de evaluación') }}</strong>
+          <span class="nx-badge nx-badge-emerald">1-Click</span>
+        </div>
+        <div class="nx-auth-demo-pills">
+          @for (cred of demoAccounts; track cred.email) {
+            <button
+              type="button"
+              class="nx-demo-pill"
+              (click)="fillDemoCredentials(cred)">
+              <span class="nx-demo-pill-title">
+                {{ languageService.currentLang() === 'en' ? cred.labelEn : cred.labelEs }}
+              </span>
+              <span class="nx-demo-pill-email">{{ cred.email }}</span>
+            </button>
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="nx-card nx-auth-card">
+      <div class="nx-tabs nx-auth-tabs">
+        <button
+          type="button"
+          class="nx-tab"
+          [class.nx-tab-active]="mode() === 'signin'"
+          (click)="switchMode('signin')">
+          {{ languageService.ui('Iniciar sesión') }}
+        </button>
+        <button
+          type="button"
+          class="nx-tab"
+          [class.nx-tab-active]="mode() === 'signup'"
+          (click)="switchMode('signup')">
+          {{ languageService.ui('Crear cuenta') }}
+        </button>
+        <button
+          type="button"
+          class="nx-tab"
+          [class.nx-tab-active]="mode() === 'reset'"
+          (click)="switchMode('reset')">
+          {{ languageService.ui('Recuperar') }}
+        </button>
+      </div>
+
+      @if (errorMessage()) {
+        <div class="nx-error" role="alert">{{ errorMessage() }}</div>
+      }
+
+      @if (mode() === 'signin') {
+        <div>
+          <h3 class="nx-card-title">{{ languageService.ui('Inicia sesión en Noxway') }}</h3>
+          <p class="nx-subtitle">
+            {{ languageService.ui('Ingresa con tu cuenta para acceder a tu portal de monitoreo.') }}
+          </p>
+        </div>
+
+        <form class="nx-auth-form" (ngSubmit)="submitSignIn()">
+          <div class="nx-field">
+            <label class="nx-label" for="login-email">{{ languageService.ui('Correo electrónico') }}</label>
+            <input
+              id="login-email"
+              class="nx-input"
+              type="email"
+              name="signInEmail"
+              [(ngModel)]="signInEmail"
+              placeholder="jorge.huaman@noxway.pe"
+              autocomplete="email"
+              required />
+          </div>
+
+          <div class="nx-field">
+            <label class="nx-label" for="login-password">{{ languageService.ui('Contraseña') }}</label>
+            <div class="nx-password-wrap">
+              <input
+                id="login-password"
+                class="nx-input"
+                [type]="showPassword() ? 'text' : 'password'"
+                name="signInPassword"
+                [(ngModel)]="signInPassword"
+                placeholder="••••••••"
+                autocomplete="current-password"
+                required />
+              <button
+                type="button"
+                class="nx-password-toggle"
+                (click)="showPassword.set(!showPassword())"
+                [attr.aria-label]="languageService.ui('Mostrar u ocultar contraseña')">
+                <mat-icon>{{ showPassword() ? 'visibility_off' : 'visibility' }}</mat-icon>
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="nx-btn nx-btn-primary nx-auth-submit"
+            [disabled]="submitting()">
+            {{
+              submitting()
+                ? languageService.ui('Procesando…')
+                : languageService.ui('Iniciar sesión')
+            }}
+          </button>
+        </form>
+      } @else if (mode() === 'signup') {
+        <div>
+          <h3 class="nx-card-title">{{ languageService.ui('Crea tu cuenta de Noxway') }}</h3>
+          <p class="nx-subtitle">
+            {{ languageService.ui('Regístrate como trabajador o contacto de confianza.') }}
+          </p>
+        </div>
+
+        <form class="nx-auth-form" (ngSubmit)="submitSignUp()">
+          <div class="nx-field">
+            <label class="nx-label" for="su-name">{{ languageService.ui('Nombre completo') }}</label>
+            <input
+              id="su-name"
+              class="nx-input"
+              name="signUpFullName"
+              [(ngModel)]="signUpFullName"
+              placeholder="Lucía Mendoza"
+              required />
+          </div>
+
+          <div class="nx-form-grid">
+            <div class="nx-field">
+              <label class="nx-label" for="su-email">{{ languageService.ui('Correo electrónico') }}</label>
+              <input
+                id="su-email"
+                class="nx-input"
+                type="email"
+                name="signUpEmail"
+                [(ngModel)]="signUpEmail"
+                placeholder="lucia@noxway.pe"
+                required />
+            </div>
+            <div class="nx-field">
+              <label class="nx-label" for="su-phone">{{ languageService.ui('Teléfono móvil') }}</label>
+              <input
+                id="su-phone"
+                class="nx-input"
+                name="signUpPhone"
+                [(ngModel)]="signUpPhone"
+                placeholder="+51999111222"
+                required />
+            </div>
+          </div>
+
+          <div class="nx-field">
+            <label class="nx-label" for="su-role">{{ languageService.ui('Tipo de cuenta') }}</label>
+            <select id="su-role" class="nx-select" name="signUpRole" [(ngModel)]="signUpRole">
+              <option value="WORKER">{{ languageService.code('WORKER') }}</option>
+              <option value="TRUSTED_CONTACT">{{ languageService.code('TRUSTED_CONTACT') }}</option>
+            </select>
+          </div>
+
+          @if (signUpRole === 'WORKER') {
+            <div class="nx-form-grid">
+              <div class="nx-field">
+                <label class="nx-label" for="su-shift">{{ languageService.ui('Tipo de turno') }}</label>
+                <select id="su-shift" class="nx-select" name="signUpShiftType" [(ngModel)]="signUpShiftType">
+                  <option value="NIGHT">{{ languageService.code('NIGHT') }}</option>
+                  <option value="DAY">{{ languageService.code('DAY') }}</option>
+                  <option value="ROTATING">{{ languageService.code('ROTATING') }}</option>
+                </select>
+              </div>
+              <div class="nx-field">
+                <label class="nx-label" for="su-start">{{ languageService.ui('Inicio de turno') }}</label>
+                <input id="su-start" class="nx-input" type="time" name="signUpShiftStart" [(ngModel)]="signUpShiftStart" />
+              </div>
+              <div class="nx-field">
+                <label class="nx-label" for="su-end">{{ languageService.ui('Fin de turno') }}</label>
+                <input id="su-end" class="nx-input" type="time" name="signUpShiftEnd" [(ngModel)]="signUpShiftEnd" />
+              </div>
+            </div>
+          }
+
+          <div class="nx-field">
+            <label class="nx-label" for="su-pass">{{ languageService.ui('Contraseña') }}</label>
+            <input
+              id="su-pass"
+              class="nx-input"
+              type="password"
+              name="signUpPassword"
+              [(ngModel)]="signUpPassword"
+              placeholder="Mínimo 8 caracteres"
+              minlength="8"
+              required />
+          </div>
+
+          <button
+            type="submit"
+            class="nx-btn nx-btn-primary nx-auth-submit"
+            [disabled]="submitting()">
+            {{
+              submitting()
+                ? languageService.ui('Procesando…')
+                : languageService.ui('Crear cuenta')
+            }}
+          </button>
+        </form>
+      } @else {
+        <div>
+          <h3 class="nx-card-title">{{ languageService.ui('Recuperar contraseña') }}</h3>
+          <p class="nx-subtitle">
+            {{ languageService.ui('Genera un token de recuperación y establece una nueva contraseña.') }}
+          </p>
+        </div>
+
+        <form class="nx-auth-form" (ngSubmit)="submitPasswordResetRequest()">
+          <div class="nx-field">
+            <label class="nx-label" for="rst-email">{{ languageService.ui('Correo electrónico') }}</label>
+            <input
+              id="rst-email"
+              class="nx-input"
+              type="email"
+              name="resetEmail"
+              [(ngModel)]="resetEmail"
+              placeholder="jorge.huaman@noxway.pe"
+              required />
+          </div>
+          <button type="submit" class="nx-btn nx-btn-secondary" [disabled]="submitting()">
+            {{ languageService.ui('Solicitar token de recuperación') }}
+          </button>
+        </form>
+
+        @if (resetTokenIssued()) {
+          <div class="nx-banner">
+            <div>
+              <strong>Token:</strong> <code class="nx-mono">{{ resetTokenIssued() }}</code>
+            </div>
+          </div>
+        }
+
+        <form class="nx-auth-form" (ngSubmit)="submitPasswordResetConfirm()">
+          <div class="nx-field">
+            <label class="nx-label" for="rst-token">{{ languageService.ui('Token de recuperación') }}</label>
+            <input
+              id="rst-token"
+              class="nx-input"
+              name="resetToken"
+              [(ngModel)]="resetToken"
+              placeholder="UUID token"
+              required />
+          </div>
+          <div class="nx-field">
+            <label class="nx-label" for="rst-new-pass">{{ languageService.ui('Nueva contraseña') }}</label>
+            <input
+              id="rst-new-pass"
+              class="nx-input"
+              type="password"
+              name="resetNewPassword"
+              [(ngModel)]="resetNewPassword"
+              placeholder="Mínimo 8 caracteres"
+              minlength="8"
+              required />
+          </div>
+          <button type="submit" class="nx-btn nx-btn-primary nx-auth-submit" [disabled]="submitting()">
+            {{ languageService.ui('Actualizar contraseña') }}
+          </button>
+        </form>
+      }
+    </section>
+  </main>
+</div>
