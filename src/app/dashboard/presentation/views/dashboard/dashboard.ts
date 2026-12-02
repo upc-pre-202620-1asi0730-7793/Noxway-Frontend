@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, effect, inject, signal, untracked } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { LiveDashboardSnapshot, DashboardService } from '../../../infrastructure/dashboard.service';
 import { ActorContextService } from '../../../../shared/infrastructure/actor-context.service';
@@ -21,16 +21,6 @@ export class Dashboard {
   readonly loading = signal(true);
   readonly errorMessage = signal<string | null>(null);
   readonly snapshot = signal<LiveDashboardSnapshot | null>(null);
-
-  readonly sleepHoursLabel = computed(() => {
-    const mins = this.snapshot()?.wellnessSummary?.averageDailyMinutes ?? 0;
-    return `${(mins / 60).toFixed(1)}h`;
-  });
-
-  readonly targetHoursLabel = computed(() => {
-    const mins = this.snapshot()?.wellnessSummary?.targetDailyMinutes ?? 420;
-    return `${(mins / 60).toFixed(1)}h`;
-  });
 
   constructor() {
     effect(() => {

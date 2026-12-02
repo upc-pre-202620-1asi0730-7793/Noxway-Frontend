@@ -104,10 +104,10 @@
       </div>
 
       <div class="nx-card">
-        <span class="nx-kpi-label">{{ languageService.ui('Promedio Descanso (7d)') }}</span>
-        <span class="nx-kpi-value">{{ sleepHoursLabel() }}</span>
+        <span class="nx-kpi-label">{{ languageService.ui('Plan & Cobertura') }}</span>
+        <span class="nx-kpi-value">{{ languageService.code(data.activeSubscriptionPlan) }}</span>
         <span class="nx-kpi-meta">
-          {{ languageService.ui('Meta') }}: {{ targetHoursLabel() }} · {{ languageService.ui('Plan') }}: {{ languageService.code(data.activeSubscriptionPlan) }}
+          {{ data.approvedServicesCount }} {{ languageService.ui('puntos seguros 24h verificados') }}
         </span>
       </div>
     </div>
