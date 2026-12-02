@@ -11,38 +11,6 @@ import { ThemeService } from '../../../../shared/infrastructure/theme.service';
 import { LanguageSwitcher } from '../../../../shared/presentation/components/language-switcher/language-switcher';
 import { IamService } from '../../../infrastructure/iam.service';
 
-interface QuickCredential {
-  labelEs: string;
-  labelEn: string;
-  role: string;
-  email: string;
-  password: string;
-}
-
-const DEMO_CREDENTIALS: readonly QuickCredential[] = [
-  {
-    labelEs: 'Trabajador · Jorge Huamán',
-    labelEn: 'Worker · Jorge Huamán',
-    role: 'WORKER',
-    email: 'jorge.huaman@noxway.pe',
-    password: 'NoxwayPreview!2026',
-  },
-  {
-    labelEs: 'Contacto · Rosa Paredes',
-    labelEn: 'Companion · Rosa Paredes',
-    role: 'TRUSTED_CONTACT',
-    email: 'rosa.paredes@noxway.pe',
-    password: 'NoxwayPreview!2026',
-  },
-  {
-    labelEs: 'Admin · Moderador',
-    labelEn: 'Admin · Moderator',
-    role: 'ADMIN',
-    email: 'admin@noxway.test',
-    password: 'NoxwayAdmin!2026',
-  },
-];
-
 @Component({
   selector: 'app-login',
   standalone: true,
@@ -58,7 +26,6 @@ export class Login implements OnInit {
   readonly languageService = inject(LanguageService);
   readonly themeService = inject(ThemeService);
 
-  readonly demoAccounts = DEMO_CREDENTIALS;
   readonly mode = signal<'signin' | 'signup' | 'reset'>('signin');
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
@@ -95,13 +62,6 @@ export class Login implements OnInit {
   switchMode(next: 'signin' | 'signup' | 'reset'): void {
     this.mode.set(next);
     this.errorMessage.set(null);
-  }
-
-  fillDemoCredentials(cred: QuickCredential): void {
-    this.mode.set('signin');
-    this.errorMessage.set(null);
-    this.signInEmail = cred.email;
-    this.signInPassword = cred.password;
   }
 
   submitSignIn(): void {

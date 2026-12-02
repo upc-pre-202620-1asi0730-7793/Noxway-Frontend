@@ -23,61 +23,6 @@
   </header>
 
   <main class="nx-auth-main">
-    <section class="nx-auth-hero">
-      <span class="nx-badge nx-badge-blue">IAM · JWT + BCrypt</span>
-      <h2 class="nx-auth-headline">
-        {{ languageService.ui('Protección inteligente para cada traslado nocturno y diurno') }}
-      </h2>
-      <p class="nx-auth-lead">
-        {{
-          languageService.ui(
-            'Conecta trabajadores con su red de confianza familiar, comparte telemetría GPS en vivo y activa alertas de emergencia de 3 grados con despacho a la comisaría más cercana.'
-          )
-        }}
-      </p>
-
-      <div class="nx-auth-feature-list">
-        <div class="nx-auth-feature">
-          <mat-icon>shield</mat-icon>
-          <div>
-            <strong>{{ languageService.ui('Autenticación verificada por rol') }}</strong>
-            <div class="nx-muted">
-              {{ languageService.ui('Acceso seguro para Trabajadores, Contactos de Confianza y Moderadores.') }}
-            </div>
-          </div>
-        </div>
-        <div class="nx-auth-feature">
-          <mat-icon>emergency_share</mat-icon>
-          <div>
-            <strong>{{ languageService.ui('Ping de emergencia en 3 grados') }}</strong>
-            <div class="nx-muted">
-              {{ languageService.ui('El Grado 3 Crítico notifica al familiar asociado y a la Comisaría PNP más cercana.') }}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="nx-card nx-auth-demo-card">
-        <div class="nx-card-header">
-          <strong class="nx-kpi-label">{{ languageService.ui('Credenciales rápidas de evaluación') }}</strong>
-          <span class="nx-badge nx-badge-emerald">1-Click</span>
-        </div>
-        <div class="nx-auth-demo-pills">
-          @for (cred of demoAccounts; track cred.email) {
-            <button
-              type="button"
-              class="nx-demo-pill"
-              (click)="fillDemoCredentials(cred)">
-              <span class="nx-demo-pill-title">
-                {{ languageService.currentLang() === 'en' ? cred.labelEn : cred.labelEs }}
-              </span>
-              <span class="nx-demo-pill-email">{{ cred.email }}</span>
-            </button>
-          }
-        </div>
-      </div>
-    </section>
-
     <section class="nx-card nx-auth-card">
       <div class="nx-tabs nx-auth-tabs">
         <button
