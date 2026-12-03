@@ -1,3 +1,4 @@
+import { latLng } from 'leaflet';
 import { JourneyRoute, formatJourneyDuration } from './journey-route';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
@@ -68,6 +69,14 @@ export class Journey {
   readonly pingLocation = signal<ReportCoordinates | null>(null);
   readonly pingSpeed = signal<number | null>(null);
   readonly routePoints = signal<[number, number][]>([]);
+  readonly simulatedSpeed = signal(0);
+  private simulationMovedAt = 0;
+  private readonly simulatedPings = signal<(TelemetryPingResource & { simulated: true })[]>([]);
+  readonly displayedPings = computed<(TelemetryPingResource & { simulated?: true })[]>(() =>
+    [...this.simulatedPings(), ...this.telemetry()].sort((a, b) =>
+      Date.parse(b.recordedAt) - Date.parse(a.recordedAt),
+    ),
+  );
   readonly simulatedLocation = signal<ReportCoordinates | null>(null);
   readonly mapLocation = computed(() => this.simulatedLocation() ?? this.pingLocation());
   readonly gpsBusy = signal(false);
@@ -97,6 +106,7 @@ export class Journey {
         this.stopAutoPing();
         this.pingLocation.set(null);
         this.simulatedLocation.set(null);
+        this.simulatedPings.set([]);
         this.pingSpeed.set(null);
         this.gpsError.set('');
       });
@@ -204,12 +214,25 @@ export class Journey {
   }
 
   toggleLocationSimulation(): void {
-    if (this.simulatedLocation()) {
-      this.simulatedLocation.set(null);
-      return;
-    }
+    if (!this.simulatedLocation() && !this.routePoints().length) return;
+    this.stopAutoPing();
+    this.gpsError.set('');
     const origin = this.routePoints()[0];
-    if (origin) this.simulatedLocation.set({ lat: origin[0], lon: origin[1] });
+    this.simulatedSpeed.set(0);
+    this.simulationMovedAt = performance.now();
+    this.simulatedLocation.set(this.simulatedLocation() ? null : { lat: origin[0], lon: origin[1] });
+  }
+
+  moveSimulatedLocation(point: ReportCoordinates | null): void {
+    const previous = this.simulatedLocation();
+    if (!previous || !point) return;
+
+    const now = performance.now();
+    const elapsedSeconds = Math.max(1, (now - this.simulationMovedAt) / 1000);
+    const meters = latLng(previous.lat, previous.lon).distanceTo([point.lat, point.lon]);
+    this.simulatedSpeed.set(Math.round((meters / elapsedSeconds) * 36) / 10);
+    this.simulationMovedAt = now;
+    this.simulatedLocation.set(point);
   }
 
   useMyLocationForPing(): void {
@@ -221,7 +244,8 @@ export class Journey {
       this.stopAutoPing();
       return;
     }
-    if (!this.activeCommute() || !navigator.geolocation) {
+    if (!this.activeCommute()) return;
+    if (!this.simulatedLocation() && !navigator.geolocation) {
       this.gpsError.set('El GPS no está disponible en este navegador.');
       return;
     }
@@ -240,6 +264,22 @@ export class Journey {
   private readGps(send: boolean): void {
     const trip = this.activeCommute();
     if (!trip || this.gpsBusy()) return;
+    const simulated = this.simulatedLocation();
+    if (simulated) {
+      if (send) {
+        const ping = {
+          id: crypto.randomUUID(),
+          commuteId: trip.id,
+          latitude: simulated.lat,
+          longitude: simulated.lon,
+          speed: this.simulatedSpeed(),
+          recordedAt: new Date().toISOString(),
+          simulated: true as const,
+        };
+        this.simulatedPings.update((items) => [ping, ...items]);
+      }
+      return;
+    }
     if (!navigator.geolocation) {
       this.gpsError.set('El GPS no está disponible en este navegador.');
       return;

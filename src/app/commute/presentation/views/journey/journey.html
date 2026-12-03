@@ -60,12 +60,12 @@
             <button
               type="button"
               class="nx-btn nx-btn-secondary nx-btn-sm"
-              [disabled]="gpsBusy() || autoPing()" (click)="useMyLocationForPing()">
+              [disabled]="gpsBusy() || autoPing() || simulatedLocation() !== null" (click)="useMyLocationForPing()">
               {{ languageService.ui('Usar mi ubicación') }}
             </button>
           </div>
           <div class="nx-ping-map-wrap">
-            <app-report-location [location]="mapLocation()" [route]="routePoints()" [tracking]="true" [movable]="simulatedLocation() !== null" (locationChange)="simulatedLocation.set($event)" />
+            <app-report-location [location]="mapLocation()" [route]="routePoints()" [tracking]="true" [movable]="simulatedLocation() !== null" (locationChange)="moveSimulatedLocation($event)" />
           </div>
           <button type="button" class="nx-btn nx-btn-secondary nx-btn-sm"
             [disabled]="!simulatedLocation() && routePoints().length === 0"
@@ -79,15 +79,15 @@
           <dl class="nx-form-grid nx-gps-readings">
             <div class="nx-field">
               <dt>{{ languageService.ui('Latitud') }}</dt>
-              <dd>{{ (pingLocation()?.lat | number: '1.5-5') ?? '—' }}</dd>
+              <dd>{{ (mapLocation()?.lat | number: '1.5-5') ?? '—' }}</dd>
             </div>
             <div class="nx-field">
               <dt>{{ languageService.ui('Longitud') }}</dt>
-              <dd>{{ (pingLocation()?.lon | number: '1.5-5') ?? '—' }}</dd>
+              <dd>{{ (mapLocation()?.lon | number: '1.5-5') ?? '—' }}</dd>
             </div>
             <div class="nx-field">
               <dt>{{ languageService.ui('Velocidad (km/h)') }}</dt>
-              <dd>{{ pingSpeed() ?? '—' }}</dd>
+              <dd>{{ simulatedLocation() ? simulatedSpeed() : (pingSpeed() ?? '—') }}</dd>
             </div>
           </dl>
           <button type="button" class="nx-btn nx-btn-primary nx-btn-sm" [disabled]="gpsBusy() || autoPing()" (click)="sendPing()">
@@ -200,16 +200,16 @@
       <!-- Telemetry & Incidents Lists -->
       <div class="nx-grid-2">
         <div>
-          <h4>{{ languageService.ui('Pings de Telemetría') }} ({{ telemetry().length }})</h4>
-          @if (telemetry().length === 0) {
+          <h4>{{ languageService.ui('Pings de Telemetría') }} ({{ displayedPings().length }})</h4>
+          @if (displayedPings().length === 0) {
             <div class="nx-empty">{{ languageService.ui('Sin pings registrados aún.') }}</div>
           } @else {
             <div class="nx-list">
-              @for (ping of telemetry(); track ping.id) {
+              @for (ping of displayedPings(); track ping.id) {
                 <div class="nx-list-item">
                   <div>
                     <span class="nx-mono">{{ ping.latitude | number: '1.4-4' }}, {{ ping.longitude | number: '1.4-4' }}</span>
-                    <div class="nx-muted">{{ ping.speed }} km/h · {{ ping.recordedAt | date: 'shortTime' }}</div>
+                    <div class="nx-muted">{{ ping.speed }} km/h · {{ ping.recordedAt | date: 'shortTime' }} @if (ping.simulated) { · {{ languageService.ui('Simulado') }} }</div>
                   </div>
                   <button
                     type="button"
