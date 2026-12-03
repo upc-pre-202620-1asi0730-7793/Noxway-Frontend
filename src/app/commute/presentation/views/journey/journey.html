@@ -276,7 +276,7 @@
             id="j-orig"
             class="nx-input"
             name="origin"
-            [ngModel]="origin" (ngModelChange)="origin = $event; durationMinutes = null"
+            [ngModel]="origin" (ngModelChange)="updateRouteField('origin', $event)"
             placeholder="Ej. Hospital Rebagliati"
             required />
         </div>
@@ -286,13 +286,13 @@
             id="j-dest"
             class="nx-input"
             name="destination"
-            [ngModel]="destination" (ngModelChange)="destination = $event; durationMinutes = null"
+            [ngModel]="destination" (ngModelChange)="updateRouteField('destination', $event)"
             placeholder="Ej. Av. Universitaria 1850, Los Olivos"
             required />
         </div>
         <div class="nx-field">
           <label class="nx-label" for="j-trans">{{ languageService.ui('Transporte') }}</label>
-          <select id="j-trans" class="nx-select" name="transport" [ngModel]="transport" (ngModelChange)="transport = $event; durationMinutes = null">
+          <select id="j-trans" class="nx-select" name="transport" [ngModel]="transport" (ngModelChange)="updateRouteField('transport', $event)">
             <option value="Motocicleta">Motocicleta</option>
             <option value="Bicicleta">Bicicleta</option>
             <option value="Bus / Corredor">Bus / Corredor</option>

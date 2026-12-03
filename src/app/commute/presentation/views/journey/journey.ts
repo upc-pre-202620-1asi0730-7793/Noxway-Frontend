@@ -120,6 +120,11 @@ export class Journey {
     });
   }
 
+  updateRouteField(field: 'origin' | 'destination' | 'transport', value: string): void {
+    if (this[field].trim() !== value.trim()) this.durationMinutes = null;
+    this[field] = value;
+  }
+
   applyRouteEstimate(minutes: number | null): void {
     if (!this.activeCommute() && (minutes === null || Number.isFinite(minutes))) this.durationMinutes = minutes;
   }
