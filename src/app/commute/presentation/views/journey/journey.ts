@@ -120,6 +120,10 @@ export class Journey {
     });
   }
 
+  applyRouteEstimate(minutes: number): void {
+    if (!this.activeCommute() && Number.isFinite(minutes)) this.durationMinutes = minutes;
+  }
+
   startCommute(): void {
     if (!this.origin.trim() || !this.destination.trim()) {
       this.toast.error(this.languageService.ui('Ingresa origen y destino para iniciar el trayecto.'));
@@ -129,7 +133,7 @@ export class Journey {
     this.busy.set(true);
     this.errorMessage.set(null);
     const now = new Date();
-    const eta = new Date(now.getTime() + Math.max(5, Number(this.durationMinutes)) * 60_000);
+    const eta = new Date(now.getTime() + Math.max(1, Number(this.durationMinutes) || 1) * 60_000);
 
     this.commuteService
       .startCommute({

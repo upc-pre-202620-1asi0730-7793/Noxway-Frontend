@@ -302,7 +302,7 @@
         </div>
         <div class="nx-field">
           <label class="nx-label" for="j-dur">{{ languageService.ui('Duración estimada (min)') }}</label>
-          <input id="j-dur" class="nx-input" type="number" min="5" name="durationMinutes" [(ngModel)]="durationMinutes" />
+          <input id="j-dur" class="nx-input" type="number" min="1" name="durationMinutes" [(ngModel)]="durationMinutes" />
         </div>
         <div class="nx-field">
           <label class="nx-label" for="j-tol">{{ languageService.ui('Tolerancia antes de alerta (min)') }}</label>
@@ -323,6 +323,7 @@
     [destination]="activeCommute()?.destination ?? destination"
     [transport]="activeCommute()?.transport ?? transport"
     [accountRevision]="actorContext.revision()"
+    (estimatedMinutes)="applyRouteEstimate($event)"
   />
 
   <!-- Commute History & Route Ratings -->

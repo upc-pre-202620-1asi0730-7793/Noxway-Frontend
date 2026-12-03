@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -22,7 +23,6 @@ interface Place {
 interface Route {
   points: [number, number][];
   distance: number;
-  duration: number;
 }
 
 const costing: Record<string, string> = {
@@ -75,10 +75,7 @@ const costing: Record<string, string> = {
         <p role="status">{{ ui(message()) }}</p>
       }
       @if (route(); as current) {
-        <p>
-          {{ current.distance / 1000 | number: '1.1-1' }} km ·
-          {{ current.duration / 60 | number: '1.0-0' }} min
-        </p>
+        <p>{{ current.distance / 1000 | number: '1.1-1' }} km</p>
         @if (transport() === 'Bus / Corredor') {
           <p class="nx-muted">
             {{ ui('Recorrido vial. Consulta las líneas y paradas de transporte por separado.') }}
@@ -117,6 +114,7 @@ export class JourneyRoute {
   readonly origin = input.required<string>();
   readonly destination = input.required<string>();
   readonly transport = input.required<string>();
+  readonly estimatedMinutes = output<number>();
   readonly accountRevision = input.required<number>();
   private readonly language = inject(LanguageService);
   private readonly container = viewChild<ElementRef<HTMLDivElement>>('routeMap');
@@ -237,15 +235,16 @@ export class JourneyRoute {
     }>('https://valhalla1.openstreetmap.de/route?' + params, signal);
     const route = data.routes?.[0];
     if (!route || route.geometry.coordinates.length < 2) throw new Error('Empty route');
-    if (!signal.aborted && key === this.key())
+    if (!signal.aborted && key === this.key()) {
       this.result.set({
         key,
         route: {
           points: route.geometry.coordinates.map(([lon, lat]) => [lat, lon]),
           distance: route.distance,
-          duration: route.duration,
         },
       });
+      this.estimatedMinutes.emit(Math.max(1, Math.round(route.duration / 60)));
+    }
   }
 
   private async request(work: (key: string, signal: AbortSignal) => Promise<void>): Promise<void> {
