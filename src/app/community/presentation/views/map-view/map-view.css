@@ -108,7 +108,9 @@
   font-size: 13px;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
 
 .nx-place-row:hover,
@@ -144,4 +146,9 @@
     height: 360px;
     max-height: none;
   }
+}
+
+.nx-place-search {
+  flex: 0 1 340px;
+  min-width: 0;
 }
