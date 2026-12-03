@@ -59,7 +59,7 @@ export class Journey {
   origin = '';
   destination = '';
   transport = 'Motocicleta';
-  durationMinutes = 35;
+  durationMinutes: number | null = null;
   toleranceMinutes = 15;
 
   // Telemetry & Delay & Incident controls
@@ -120,8 +120,8 @@ export class Journey {
     });
   }
 
-  applyRouteEstimate(minutes: number): void {
-    if (!this.activeCommute() && Number.isFinite(minutes)) this.durationMinutes = minutes;
+  applyRouteEstimate(minutes: number | null): void {
+    if (!this.activeCommute() && (minutes === null || Number.isFinite(minutes))) this.durationMinutes = minutes;
   }
 
   startCommute(): void {
@@ -130,10 +130,13 @@ export class Journey {
       return;
     }
 
+    const duration = this.durationMinutes;
+    if (duration === null || !Number.isFinite(duration) || duration < 1) return;
+
     this.busy.set(true);
     this.errorMessage.set(null);
     const now = new Date();
-    const eta = new Date(now.getTime() + Math.max(1, Number(this.durationMinutes) || 1) * 60_000);
+    const eta = new Date(now.getTime() + duration * 60_000);
 
     this.commuteService
       .startCommute({
@@ -149,6 +152,7 @@ export class Journey {
           this.busy.set(false);
           this.origin = '';
           this.destination = '';
+          this.durationMinutes = null;
           this.toast.success(this.languageService.ui('Trayecto seguro iniciado.'));
           this.loadAll();
         },

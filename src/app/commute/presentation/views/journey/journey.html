@@ -276,7 +276,7 @@
             id="j-orig"
             class="nx-input"
             name="origin"
-            [(ngModel)]="origin"
+            [ngModel]="origin" (ngModelChange)="origin = $event; durationMinutes = null"
             placeholder="Ej. Hospital Rebagliati"
             required />
         </div>
@@ -286,13 +286,13 @@
             id="j-dest"
             class="nx-input"
             name="destination"
-            [(ngModel)]="destination"
+            [ngModel]="destination" (ngModelChange)="destination = $event; durationMinutes = null"
             placeholder="Ej. Av. Universitaria 1850, Los Olivos"
             required />
         </div>
         <div class="nx-field">
           <label class="nx-label" for="j-trans">{{ languageService.ui('Transporte') }}</label>
-          <select id="j-trans" class="nx-select" name="transport" [(ngModel)]="transport">
+          <select id="j-trans" class="nx-select" name="transport" [ngModel]="transport" (ngModelChange)="transport = $event; durationMinutes = null">
             <option value="Motocicleta">Motocicleta</option>
             <option value="Bicicleta">Bicicleta</option>
             <option value="Bus / Corredor">Bus / Corredor</option>
@@ -302,14 +302,14 @@
         </div>
         <div class="nx-field">
           <label class="nx-label" for="j-dur">{{ languageService.ui('Duración estimada (min)') }}</label>
-          <input id="j-dur" class="nx-input" type="number" min="1" name="durationMinutes" [(ngModel)]="durationMinutes" />
+          <input id="j-dur" class="nx-input" type="number" min="1" name="durationMinutes" [(ngModel)]="durationMinutes" required />
         </div>
         <div class="nx-field">
           <label class="nx-label" for="j-tol">{{ languageService.ui('Tolerancia antes de alerta (min)') }}</label>
           <input id="j-tol" class="nx-input" type="number" min="5" name="toleranceMinutes" [(ngModel)]="toleranceMinutes" />
         </div>
         <div class="nx-field nx-field-full">
-          <button type="submit" class="nx-btn nx-btn-primary" [disabled]="busy()">
+          <button type="submit" class="nx-btn nx-btn-primary" [disabled]="busy() || durationMinutes === null || durationMinutes < 1">
             {{ languageService.ui('Iniciar Trayecto y Compartir Estado') }}
           </button>
         </div>

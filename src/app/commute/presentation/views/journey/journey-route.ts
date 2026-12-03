@@ -114,7 +114,7 @@ export class JourneyRoute {
   readonly origin = input.required<string>();
   readonly destination = input.required<string>();
   readonly transport = input.required<string>();
-  readonly estimatedMinutes = output<number>();
+  readonly estimatedMinutes = output<number | null>();
   readonly accountRevision = input.required<number>();
   private readonly language = inject(LanguageService);
   private readonly container = viewChild<ElementRef<HTMLDivElement>>('routeMap');
@@ -145,9 +145,8 @@ export class JourneyRoute {
 
   constructor() {
     effect((cleanup) => {
-      const key = this.key();
-      if (!this.origin().trim() || !this.destination().trim()) return;
-      if (untracked(() => this.result()?.key === key)) return;
+      this.key();
+      if (!untracked(() => this.origin().trim() && this.destination().trim())) return;
       const timer = setTimeout(() => void this.findPlaces(), 900);
       cleanup(() => {
         clearTimeout(timer);
@@ -202,6 +201,7 @@ export class JourneyRoute {
 
   async drawRoute(from: Place | undefined, to: Place | undefined): Promise<void> {
     if (!from || !to || this.busy()) return;
+    this.estimatedMinutes.emit(null);
     await this.request((key, signal) => this.calculateRoute(from, to, key, signal));
   }
 
