@@ -301,15 +301,19 @@
           </select>
         </div>
         <div class="nx-field">
-          <label class="nx-label" for="j-dur">{{ languageService.ui('Duración estimada (min)') }}</label>
-          <input id="j-dur" class="nx-input" type="number" min="1" name="durationMinutes" [(ngModel)]="durationMinutes" required />
+          <label class="nx-label" for="j-dur-hours">{{ languageService.ui('Duración (horas)') }}</label>
+          <input id="j-dur-hours" class="nx-input" type="number" min="0" step="1" name="durationHours" [(ngModel)]="durationHours" required />
+        </div>
+        <div class="nx-field">
+          <label class="nx-label" for="j-dur-minutes">{{ languageService.ui('Duración (minutos)') }}</label>
+          <input id="j-dur-minutes" class="nx-input" type="number" min="0" max="59" step="1" name="durationMinutes" [(ngModel)]="durationMinutes" required />
         </div>
         <div class="nx-field">
           <label class="nx-label" for="j-tol">{{ languageService.ui('Tolerancia antes de alerta (min)') }}</label>
           <input id="j-tol" class="nx-input" type="number" min="5" name="toleranceMinutes" [(ngModel)]="toleranceMinutes" />
         </div>
         <div class="nx-field nx-field-full">
-          <button type="submit" class="nx-btn nx-btn-primary" [disabled]="busy() || durationMinutes === null || durationMinutes < 1">
+          <button type="submit" class="nx-btn nx-btn-primary" [disabled]="busy() || totalDurationMinutes === null">
             {{ languageService.ui('Iniciar Trayecto y Compartir Estado') }}
           </button>
         </div>

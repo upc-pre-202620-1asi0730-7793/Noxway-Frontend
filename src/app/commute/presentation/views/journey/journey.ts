@@ -59,6 +59,7 @@ export class Journey {
   origin = '';
   destination = '';
   transport = 'Motocicleta';
+  durationHours: number | null = null;
   durationMinutes: number | null = null;
   toleranceMinutes = 15;
 
@@ -121,12 +122,23 @@ export class Journey {
   }
 
   updateRouteField(field: 'origin' | 'destination' | 'transport', value: string): void {
-    if (this[field].trim() !== value.trim()) this.durationMinutes = null;
+    if (this[field].trim() !== value.trim()) this.applyRouteEstimate(null);
     this[field] = value;
   }
 
   applyRouteEstimate(minutes: number | null): void {
-    if (!this.activeCommute() && (minutes === null || Number.isFinite(minutes))) this.durationMinutes = minutes;
+    if (this.activeCommute() || (minutes !== null && !Number.isFinite(minutes))) return;
+    this.durationHours = minutes === null ? null : Math.floor(minutes / 60);
+    this.durationMinutes = minutes === null ? null : minutes % 60;
+  }
+
+  get totalDurationMinutes(): number | null {
+    const hours = this.durationHours;
+    const minutes = this.durationMinutes;
+    if (hours === null || minutes === null || !Number.isInteger(hours) ||
+        !Number.isInteger(minutes) || hours < 0 || minutes < 0 || minutes > 59) return null;
+    const total = hours * 60 + minutes;
+    return total > 0 ? total : null;
   }
 
   startCommute(): void {
@@ -135,8 +147,8 @@ export class Journey {
       return;
     }
 
-    const duration = this.durationMinutes;
-    if (duration === null || !Number.isFinite(duration) || duration < 1) return;
+    const duration = this.totalDurationMinutes;
+    if (duration === null) return;
 
     this.busy.set(true);
     this.errorMessage.set(null);
@@ -157,7 +169,7 @@ export class Journey {
           this.busy.set(false);
           this.origin = '';
           this.destination = '';
-          this.durationMinutes = null;
+          this.applyRouteEstimate(null);
           this.toast.success(this.languageService.ui('Trayecto seguro iniciado.'));
           this.loadAll();
         },
