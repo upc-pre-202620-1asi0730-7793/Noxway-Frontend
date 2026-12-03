@@ -23,6 +23,14 @@ interface Place {
 interface Route {
   points: [number, number][];
   distance: number;
+  estimatedMinutes: number;
+}
+
+export function formatJourneyDuration(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const remainder = minutes % 60;
+  if (!hours) return `${remainder}m`;
+  return remainder ? `${hours}h${remainder}m` : `${hours}h`;
 }
 
 const costing: Record<string, string> = {
@@ -75,7 +83,12 @@ const costing: Record<string, string> = {
         <p role="status">{{ ui(message()) }}</p>
       }
       @if (route(); as current) {
-        <p>{{ current.distance / 1000 | number: '1.1-1' }} km</p>
+        <p>
+          {{ current.distance / 1000 | number: '1.1-1' }} km
+          @if (showDuration()) {
+            · {{ ui('Duración estimada') }}: {{ formatDuration(current.estimatedMinutes) }}
+          }
+        </p>
         @if (transport() === 'Bus / Corredor') {
           <p class="nx-muted">
             {{ ui('Recorrido vial. Consulta las líneas y paradas de transporte por separado.') }}
@@ -114,6 +127,8 @@ export class JourneyRoute {
   readonly origin = input.required<string>();
   readonly destination = input.required<string>();
   readonly transport = input.required<string>();
+  readonly showDuration = input(false);
+  readonly formatDuration = formatJourneyDuration;
   readonly estimatedMinutes = output<number | null>();
   readonly accountRevision = input.required<number>();
   private readonly language = inject(LanguageService);
@@ -236,14 +251,16 @@ export class JourneyRoute {
     const route = data.routes?.[0];
     if (!route || route.geometry.coordinates.length < 2) throw new Error('Empty route');
     if (!signal.aborted && key === this.key()) {
+      const estimatedMinutes = Math.max(1, Math.round(route.duration / 60));
       this.result.set({
         key,
         route: {
           points: route.geometry.coordinates.map(([lon, lat]) => [lat, lon]),
           distance: route.distance,
+          estimatedMinutes,
         },
       });
-      this.estimatedMinutes.emit(Math.max(1, Math.round(route.duration / 60)));
+      this.estimatedMinutes.emit(estimatedMinutes);
     }
   }
 

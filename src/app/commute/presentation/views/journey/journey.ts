@@ -1,4 +1,4 @@
-import { JourneyRoute } from './journey-route';
+import { JourneyRoute, formatJourneyDuration } from './journey-route';
 import { CommonModule } from '@angular/common';
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -131,9 +131,7 @@ export class Journey {
       this.durationText = '';
       return;
     }
-    const hours = Math.floor(minutes / 60);
-    const remainder = minutes % 60;
-    this.durationText = hours ? `${hours}h${remainder ? `${remainder}m` : ''}` : `${remainder}m`;
+    this.durationText = formatJourneyDuration(minutes);
   }
 
   get totalDurationMinutes(): number | null {

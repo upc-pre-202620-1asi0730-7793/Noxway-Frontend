@@ -385,6 +385,7 @@ export const accountTranslations: Readonly<Record<string, string>> = {
   "Demora (min)": "Delay (min)",
   "Transporte": "Transport",
   "Duración": "Duration",
+  "Duración estimada": "Estimated duration",
   "Duración estimada (min)": "Estimated duration (min)",
   "Tolerancia antes de alerta (min)": "Alert tolerance (min)",
   "Enviar": "Submit",

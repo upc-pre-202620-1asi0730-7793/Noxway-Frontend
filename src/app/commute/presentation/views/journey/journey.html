@@ -322,6 +322,7 @@
     [origin]="activeCommute()?.origin ?? origin"
     [destination]="activeCommute()?.destination ?? destination"
     [transport]="activeCommute()?.transport ?? transport"
+    [showDuration]="activeCommute() !== null"
     [accountRevision]="actorContext.revision()"
     (estimatedMinutes)="applyRouteEstimate($event)"
   />
