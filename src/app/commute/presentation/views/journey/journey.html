@@ -65,8 +65,17 @@
             </button>
           </div>
           <div class="nx-ping-map-wrap">
-            <app-report-location [location]="pingLocation()" [route]="routePoints()" [tracking]="true" />
+            <app-report-location [location]="mapLocation()" [route]="routePoints()" [tracking]="true" [movable]="simulatedLocation() !== null" (locationChange)="simulatedLocation.set($event)" />
           </div>
+          <button type="button" class="nx-btn nx-btn-secondary nx-btn-sm"
+            [disabled]="!simulatedLocation() && routePoints().length === 0"
+            [attr.aria-pressed]="simulatedLocation() !== null"
+            (click)="toggleLocationSimulation()">
+            {{ languageService.ui(simulatedLocation() ? 'Salir de la simulación' : 'Simular ubicación') }}
+          </button>
+          @if (simulatedLocation()) {
+            <p class="nx-muted">{{ languageService.ui('Arrastra el punto azul o pulsa en el mapa para moverlo.') }}</p>
+          }
           <dl class="nx-form-grid nx-gps-readings">
             <div class="nx-field">
               <dt>{{ languageService.ui('Latitud') }}</dt>
@@ -327,7 +336,7 @@
     [origin]="activeCommute()?.origin ?? origin"
     [destination]="activeCommute()?.destination ?? destination"
     [transport]="activeCommute()?.transport ?? transport"
-    [userLocation]="activeCommute() ? pingLocation() : null"
+    [userLocation]="activeCommute() ? mapLocation() : null"
     [showDuration]="activeCommute() !== null"
     [accountRevision]="actorContext.revision()"
     (routePoints)="routePoints.set($event)"

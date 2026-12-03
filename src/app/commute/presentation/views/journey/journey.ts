@@ -68,6 +68,8 @@ export class Journey {
   readonly pingLocation = signal<ReportCoordinates | null>(null);
   readonly pingSpeed = signal<number | null>(null);
   readonly routePoints = signal<[number, number][]>([]);
+  readonly simulatedLocation = signal<ReportCoordinates | null>(null);
+  readonly mapLocation = computed(() => this.simulatedLocation() ?? this.pingLocation());
   readonly gpsBusy = signal(false);
   readonly autoPing = signal(false);
   readonly gpsError = signal('');
@@ -94,6 +96,7 @@ export class Journey {
       untracked(() => {
         this.stopAutoPing();
         this.pingLocation.set(null);
+        this.simulatedLocation.set(null);
         this.pingSpeed.set(null);
         this.gpsError.set('');
       });
@@ -198,6 +201,15 @@ export class Journey {
           this.toast.error(msg);
         },
       });
+  }
+
+  toggleLocationSimulation(): void {
+    if (this.simulatedLocation()) {
+      this.simulatedLocation.set(null);
+      return;
+    }
+    const origin = this.routePoints()[0];
+    if (origin) this.simulatedLocation.set({ lat: origin[0], lon: origin[1] });
   }
 
   useMyLocationForPing(): void {

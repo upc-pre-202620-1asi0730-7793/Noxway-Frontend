@@ -12,6 +12,8 @@ import {
 } from '@angular/core';
 import {
   circleMarker,
+  divIcon,
+  marker,
   layerGroup,
   map,
   polyline,
@@ -87,6 +89,7 @@ export class ReportLocation implements AfterViewInit, OnDestroy {
   private readonly routeLayer = signal<LayerGroup | null>(null);
   private resizeTimer?: ReturnType<typeof setTimeout>;
 
+  readonly movable = input(false);
   readonly tracking = input(false);
   readonly route = input<[number, number][]>([]);
   readonly location = model<ReportCoordinates | null>(null);
@@ -104,8 +107,24 @@ export class ReportLocation implements AfterViewInit, OnDestroy {
 
     effect(() => {
       const point = this.location();
+      const movable = this.movable();
       this.markers?.clearLayers();
-      if (point && this.markers) {
+      if (point && this.markers && movable) {
+        const pin = marker([point.lat, point.lon], {
+          draggable: true,
+          alt: this.languageService.ui('Simular ubicación'),
+          icon: divIcon({
+            className: '',
+            html: '<span style="display:block;width:18px;height:18px;border:2px solid white;border-radius:50%;background:#2563eb"></span>',
+            iconSize: [18, 18],
+            iconAnchor: [9, 9],
+          }),
+        }).addTo(this.markers);
+        pin.on('dragend', () => {
+          const { lat, lng } = pin.getLatLng().wrap();
+          this.select(lat, lng);
+        });
+      } else if (point && this.markers) {
         circleMarker([point.lat, point.lon], {
           radius: 9,
           color: '#ffffff',
@@ -142,7 +161,7 @@ export class ReportLocation implements AfterViewInit, OnDestroy {
     }
 
     this.leafletMap.on('click', ({ latlng }) => {
-      if (this.tracking()) return;
+      if (this.tracking() && !this.movable()) return;
       const wrapped = latlng.wrap();
       this.select(wrapped.lat, wrapped.lng);
     });
