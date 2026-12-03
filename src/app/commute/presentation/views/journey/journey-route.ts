@@ -7,6 +7,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { circleMarker, map, polyline, tileLayer } from 'leaflet';
@@ -37,26 +38,16 @@ const costing: Record<string, string> = {
   imports: [DecimalPipe],
   template: `
     <section class="nx-card">
-      <h3 class="nx-card-title">{{ ui('Ruta del trayecto') }}</h3>
-      @if (canSearch()) {
-        <p class="nx-muted">
-          {{ ui('Para buscar la ruta se consultan las direcciones con Photon y Valhalla.') }}
-        </p>
-        <button
-          type="button"
-          class="nx-btn nx-btn-secondary"
-          [disabled]="busy()"
-          (click)="findPlaces()"
-        >
-          {{ ui('Ver ruta') }}
-        </button>
-      }
       @if (matches(); as options) {
         <div class="route-choices">
           <label
             >{{ ui('Origen en el mapa') }}
-            <select #from class="nx-select" [disabled]="busy()">
-              <option value="">{{ ui('Selecciona el origen') }}</option>
+            <select
+              #from
+              class="nx-select"
+              [disabled]="busy()"
+              (change)="drawRoute(options.from[+from.value], options.to[+to.value])"
+            >
               @for (place of options.from; track $index) {
                 <option [value]="$index">{{ place.label }}</option>
               }
@@ -64,27 +55,17 @@ const costing: Record<string, string> = {
           </label>
           <label
             >{{ ui('Destino en el mapa') }}
-            <select #to class="nx-select" [disabled]="busy()">
-              <option value="">{{ ui('Selecciona el destino') }}</option>
+            <select
+              #to
+              class="nx-select"
+              [disabled]="busy()"
+              (change)="drawRoute(options.from[+from.value], options.to[+to.value])"
+            >
               @for (place of options.to; track $index) {
                 <option [value]="$index">{{ place.label }}</option>
               }
             </select>
           </label>
-          <button
-            type="button"
-            class="nx-btn nx-btn-primary"
-            [disabled]="busy()"
-            (click)="
-              drawRoute(
-                options.from[+from.value],
-                options.to[+to.value],
-                from.value !== '' && to.value !== ''
-              )
-            "
-          >
-            {{ ui('Trazar ruta') }}
-          </button>
         </div>
       }
       @if (busy()) {
@@ -162,9 +143,20 @@ export class JourneyRoute {
     this.issue()?.key === this.key() ? (this.issue()?.message ?? '') : '',
   );
   readonly busy = computed(() => this.pending() === this.key());
-  readonly canSearch = computed(() => Boolean(this.origin().trim() && this.destination().trim()));
+  private activeRequest?: AbortController;
 
   constructor() {
+    effect((cleanup) => {
+      const key = this.key();
+      if (!this.origin().trim() || !this.destination().trim()) return;
+      if (untracked(() => this.result()?.key === key)) return;
+      const timer = setTimeout(() => void this.findPlaces(), 900);
+      cleanup(() => {
+        clearTimeout(timer);
+        this.activeRequest?.abort();
+      });
+    });
+
     effect((cleanup) => {
       const element = this.container()?.nativeElement;
       const route = this.route();
@@ -189,16 +181,15 @@ export class JourneyRoute {
     return this.language.ui(key);
   }
 
-  async findPlaces(): Promise<void> {
-    if (!this.canSearch() || this.busy()) return;
-    await this.request(async (key) => {
+  private async findPlaces(): Promise<void> {
+    await this.request(async (key, signal) => {
       this.candidates.set(null);
       this.result.set(null);
       const [from, to] = await Promise.all([
-        this.search(this.origin()),
-        this.search(this.destination()),
+        this.search(this.origin(), signal),
+        this.search(this.destination(), signal),
       ]);
-      if (key !== this.key()) return;
+      if (signal.aborted || key !== this.key()) return;
       if (!from.length || !to.length) {
         this.issue.set({
           key,
@@ -207,81 +198,84 @@ export class JourneyRoute {
         return;
       }
       this.candidates.set({ key, from, to });
+      await this.calculateRoute(from[0], to[0], key, signal);
     });
   }
 
-  async drawRoute(
-    from: Place | undefined,
-    to: Place | undefined,
-    selected: boolean,
+  async drawRoute(from: Place | undefined, to: Place | undefined): Promise<void> {
+    if (!from || !to || this.busy()) return;
+    await this.request((key, signal) => this.calculateRoute(from, to, key, signal));
+  }
+
+  private async calculateRoute(
+    from: Place,
+    to: Place,
+    key: string,
+    signal: AbortSignal,
   ): Promise<void> {
-    if (!selected || !from || !to) {
-      this.issue.set({
-        key: this.key(),
-        message: 'Selecciona el origen y el destino en los resultados.',
-      });
-      return;
-    }
-    if (this.busy()) return;
-    await this.request(async (key) => {
-      this.result.set(null);
-      const profile = costing[this.transport()];
-      if (!profile) throw new Error('Unsupported transport');
-      const locations = [
-        { lat: from.lat, lon: from.lon },
-        { lat: to.lat, lon: to.lon },
-      ];
-      const params = new URLSearchParams({
-        json: JSON.stringify({
-          locations,
-          costing: profile,
-          format: 'osrm',
-          shape_format: 'geojson',
-        }),
-      });
-      const data = await this.get<{
-        routes?: {
-          geometry: { coordinates: [number, number][] };
-          distance: number;
-          duration: number;
-        }[];
-      }>('https://valhalla1.openstreetmap.de/route?' + params);
-      const route = data.routes?.[0];
-      if (!route || route.geometry.coordinates.length < 2) throw new Error('Empty route');
-      if (key === this.key())
-        this.result.set({
-          key,
-          route: {
-            points: route.geometry.coordinates.map(([lon, lat]) => [lat, lon]),
-            distance: route.distance,
-            duration: route.duration,
-          },
-        });
+    this.result.set(null);
+    const profile = costing[this.transport()];
+    if (!profile) throw new Error('Unsupported transport');
+    const locations = [
+      { lat: from.lat, lon: from.lon },
+      { lat: to.lat, lon: to.lon },
+    ];
+    const params = new URLSearchParams({
+      json: JSON.stringify({
+        locations,
+        costing: profile,
+        format: 'osrm',
+        shape_format: 'geojson',
+      }),
     });
+    const data = await this.get<{
+      routes?: {
+        geometry: { coordinates: [number, number][] };
+        distance: number;
+        duration: number;
+      }[];
+    }>('https://valhalla1.openstreetmap.de/route?' + params, signal);
+    const route = data.routes?.[0];
+    if (!route || route.geometry.coordinates.length < 2) throw new Error('Empty route');
+    if (!signal.aborted && key === this.key())
+      this.result.set({
+        key,
+        route: {
+          points: route.geometry.coordinates.map(([lon, lat]) => [lat, lon]),
+          distance: route.distance,
+          duration: route.duration,
+        },
+      });
   }
 
-  private async request(work: (key: string) => Promise<void>): Promise<void> {
+  private async request(work: (key: string, signal: AbortSignal) => Promise<void>): Promise<void> {
     const key = this.key();
+    this.activeRequest?.abort();
+    const request = new AbortController();
+    this.activeRequest = request;
     this.pending.set(key);
     this.issue.set(null);
     try {
-      await work(key);
+      await work(key, request.signal);
     } catch {
-      if (this.key() === key)
+      if (!request.signal.aborted && this.key() === key)
         this.issue.set({
           key,
           message: 'No pudimos consultar la ruta. Revisa las direcciones o inténtalo de nuevo.',
         });
     } finally {
-      if (this.pending() === key) this.pending.set(null);
+      if (this.activeRequest === request) this.pending.set(null);
     }
   }
 
-  private async search(query: string): Promise<Place[]> {
+  private async search(query: string, signal: AbortSignal): Promise<Place[]> {
     const params = new URLSearchParams({
       q: query.trim(),
       bbox: '-77.4,-12.6,-76.4,-11.5',
       limit: '5',
+      lat: '-12.0464',
+      lon: '-77.0428',
+      zoom: '12',
     });
     const data = await this.get<{
       features: {
@@ -294,7 +288,7 @@ export class JourneyRoute {
           city?: string;
         };
       }[];
-    }>('https://photon.komoot.io/api/?' + params);
+    }>('https://photon.komoot.io/api/?' + params, signal);
     return data.features
       .map(({ geometry, properties: p }) => ({
         lat: geometry.coordinates[1],
@@ -313,9 +307,9 @@ export class JourneyRoute {
       .filter((place) => place.label && Number.isFinite(place.lat) && Number.isFinite(place.lon));
   }
 
-  private async get<T>(url: string): Promise<T> {
+  private async get<T>(url: string, signal: AbortSignal): Promise<T> {
     const response = await fetch(url, {
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
       credentials: 'omit',
       referrerPolicy: 'no-referrer',
     });
