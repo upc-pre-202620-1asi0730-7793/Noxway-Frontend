@@ -76,7 +76,7 @@ export class Journey {
   private gpsRequest = 0;
 
   delayMinutes = 15;
-  incidentType: 'SOS' | 'DELAY' | 'DEVIATION' | 'OTHER' = 'SOS';
+  incidentType: 'DELAY' | 'DEVIATION' | 'OTHER' = 'DELAY';
   readonly incidentSeverity = signal<EmergencySeverity>('CRITICAL');
   readonly lastPoliceAlert = signal<SafetyIncidentResource | null>(null);
   incidentDescription = '';
@@ -308,9 +308,6 @@ export class Journey {
 
   selectSeverity(severity: EmergencySeverity): void {
     this.incidentSeverity.set(severity);
-    if (severity === 'CRITICAL') {
-      this.incidentType = 'SOS';
-    }
   }
 
   severityLabel(severity?: string): string {
@@ -324,14 +321,15 @@ export class Journey {
     if (!active) return;
 
     const severity = this.incidentSeverity();
-    const description =
-      this.incidentDescription.trim() ||
-      `Ping ${this.severityLabel(severity)} (${this.incidentType})`;
+    const type = severity === 'CRITICAL' ? 'SOS' : this.incidentType;
+    const description = severity === 'CRITICAL'
+      ? this.languageService.code('SOS')
+      : this.incidentDescription.trim() || `Ping ${this.severityLabel(severity)} (${type})`;
     const position = this.pingLocation();
     this.busy.set(true);
     this.commuteService
       .triggerIncident(active.id, {
-        type: this.incidentType,
+        type,
         severity,
         description,
         ...(position ? { latitude: position.lat, longitude: position.lon } : {}),

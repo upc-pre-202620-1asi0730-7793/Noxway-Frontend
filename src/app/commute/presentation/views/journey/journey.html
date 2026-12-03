@@ -152,29 +152,32 @@
             </div>
           }
 
-          <div class="nx-form-grid">
-            <div class="nx-field">
-              <label class="nx-label" for="j-inc-type">{{ languageService.ui('Tipo') }}</label>
-              <select id="j-inc-type" class="nx-select" [(ngModel)]="incidentType">
-                <option value="SOS">{{ languageService.code('SOS') }}</option>
-                <option value="DELAY">{{ languageService.code('DELAY') }}</option>
-                <option value="DEVIATION">{{ languageService.code('DEVIATION') }}</option>
-                <option value="OTHER">{{ languageService.code('OTHER') }}</option>
-              </select>
+          @if (incidentSeverity() === 'CRITICAL') {
+            <p><strong>{{ languageService.ui('Tipo') }}:</strong> {{ languageService.code('SOS') }}</p>
+          } @else {
+            <div class="nx-form-grid">
+              <div class="nx-field">
+                <label class="nx-label" for="j-inc-type">{{ languageService.ui('Tipo') }}</label>
+                <select id="j-inc-type" class="nx-select" [(ngModel)]="incidentType">
+                  <option value="DELAY">{{ languageService.code('DELAY') }}</option>
+                  <option value="DEVIATION">{{ languageService.code('DEVIATION') }}</option>
+                  <option value="OTHER">{{ languageService.code('OTHER') }}</option>
+                </select>
+              </div>
+              <div class="nx-field">
+                <label class="nx-label" for="j-delay">{{ languageService.ui('Demora (min)') }}</label>
+                <input id="j-delay" class="nx-input" type="number" [(ngModel)]="delayMinutes" />
+              </div>
+              <div class="nx-field nx-field-full">
+                <label class="nx-label" for="j-inc-desc">{{ languageService.ui('Descripción') }}</label>
+                <input
+                  id="j-inc-desc"
+                  class="nx-input"
+                  [(ngModel)]="incidentDescription"
+                  placeholder="Ej. Parada inesperada o situación de peligro" />
+              </div>
             </div>
-            <div class="nx-field">
-              <label class="nx-label" for="j-delay">{{ languageService.ui('Demora (min)') }}</label>
-              <input id="j-delay" class="nx-input" type="number" [(ngModel)]="delayMinutes" />
-            </div>
-            <div class="nx-field nx-field-full">
-              <label class="nx-label" for="j-inc-desc">{{ languageService.ui('Descripción') }}</label>
-              <input
-                id="j-inc-desc"
-                class="nx-input"
-                [(ngModel)]="incidentDescription"
-                placeholder="Ej. Parada inesperada o situación de peligro" />
-            </div>
-          </div>
+          }
           <button type="button" class="nx-btn nx-btn-danger nx-btn-sm" [disabled]="busy()" (click)="triggerIncident()">
             {{
               incidentSeverity() === 'CRITICAL'
