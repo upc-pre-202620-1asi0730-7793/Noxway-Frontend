@@ -59,8 +59,7 @@ export class Journey {
   origin = '';
   destination = '';
   transport = 'Motocicleta';
-  durationHours: number | null = null;
-  durationMinutes: number | null = null;
+  durationText = '';
   toleranceMinutes = 15;
 
   // Telemetry & Delay & Incident controls
@@ -128,17 +127,21 @@ export class Journey {
 
   applyRouteEstimate(minutes: number | null): void {
     if (this.activeCommute() || (minutes !== null && !Number.isFinite(minutes))) return;
-    this.durationHours = minutes === null ? null : Math.floor(minutes / 60);
-    this.durationMinutes = minutes === null ? null : minutes % 60;
+    if (minutes === null) {
+      this.durationText = '';
+      return;
+    }
+    const hours = Math.floor(minutes / 60);
+    const remainder = minutes % 60;
+    this.durationText = hours ? `${hours}h${remainder ? `${remainder}m` : ''}` : `${remainder}m`;
   }
 
   get totalDurationMinutes(): number | null {
-    const hours = this.durationHours;
-    const minutes = this.durationMinutes;
-    if (hours === null || minutes === null || !Number.isInteger(hours) ||
-        !Number.isInteger(minutes) || hours < 0 || minutes < 0 || minutes > 59) return null;
-    const total = hours * 60 + minutes;
-    return total > 0 ? total : null;
+    const value = this.durationText.trim();
+    const match = /^(\d+)h(?:\s*(\d{1,2})m)?$/i.exec(value);
+    const minutes = match ? Number(match[2] ?? 0) : Number(/^\d+m?$/i.test(value) ? value.replace(/m$/i, '') : NaN);
+    const total = Number(match?.[1] ?? 0) * 60 + minutes;
+    return Number.isSafeInteger(total) && total > 0 && (!match || minutes < 60) ? total : null;
   }
 
   startCommute(): void {

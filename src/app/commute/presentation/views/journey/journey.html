@@ -301,12 +301,8 @@
           </select>
         </div>
         <div class="nx-field">
-          <label class="nx-label" for="j-dur-hours">{{ languageService.ui('Duración (horas)') }}</label>
-          <input id="j-dur-hours" class="nx-input" type="number" min="0" step="1" name="durationHours" [(ngModel)]="durationHours" required />
-        </div>
-        <div class="nx-field">
-          <label class="nx-label" for="j-dur-minutes">{{ languageService.ui('Duración (minutos)') }}</label>
-          <input id="j-dur-minutes" class="nx-input" type="number" min="0" max="59" step="1" name="durationMinutes" [(ngModel)]="durationMinutes" required />
+          <label class="nx-label" for="j-dur">{{ languageService.ui('Duración') }}</label>
+          <input id="j-dur" class="nx-input" type="text" name="durationText" [(ngModel)]="durationText" maxlength="12" placeholder="1h20m" required />
         </div>
         <div class="nx-field">
           <label class="nx-label" for="j-tol">{{ languageService.ui('Tolerancia antes de alerta (min)') }}</label>
