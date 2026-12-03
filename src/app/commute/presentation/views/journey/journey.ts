@@ -1,9 +1,10 @@
 import { JourneyRoute, formatJourneyDuration } from './journey-route';
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, of, timeout } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommunityService } from '../../../../community/infrastructure/community.service';
 import { RouteRatingResource } from '../../../../community/domain/model/service-point.entity';
 import {
@@ -63,13 +64,17 @@ export class Journey {
   toleranceMinutes = 15;
 
   // Telemetry & Delay & Incident controls
-  pingLat = -12.0114;
-  pingLng = -77.0612;
-  readonly pingLocation = signal<ReportCoordinates | null>({
-    lat: -12.0114,
-    lon: -77.0612,
-  });
-  pingSpeed = 34;
+  private readonly destroyRef = inject(DestroyRef);
+  readonly pingLocation = signal<ReportCoordinates | null>(null);
+  readonly pingSpeed = signal<number | null>(null);
+  readonly routePoints = signal<[number, number][]>([]);
+  readonly gpsBusy = signal(false);
+  readonly autoPing = signal(false);
+  readonly gpsError = signal('');
+  pingInterval = 30;
+  private pingTimer?: ReturnType<typeof setInterval>;
+  private gpsRequest = 0;
+
   delayMinutes = 15;
   incidentType: 'SOS' | 'DELAY' | 'DEVIATION' | 'OTHER' = 'SOS';
   readonly incidentSeverity = signal<EmergencySeverity>('CRITICAL');
@@ -82,6 +87,18 @@ export class Journey {
   ratingComments = '';
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.stopAutoPing());
+    effect(() => {
+      this.actorContext.revision();
+      this.activeCommute()?.id;
+      untracked(() => {
+        this.stopAutoPing();
+        this.pingLocation.set(null);
+        this.pingSpeed.set(null);
+        this.gpsError.set('');
+      });
+    });
+
     effect(() => {
       this.actorContext.revision();
       untracked(() => this.loadAll());
@@ -183,43 +200,76 @@ export class Journey {
       });
   }
 
-  onPingLocationSelected(coords: ReportCoordinates | null): void {
-    if (!coords) return;
-    this.pingLat = Number(coords.lat.toFixed(5));
-    this.pingLng = Number(coords.lon.toFixed(5));
-    this.pingLocation.set({ lat: this.pingLat, lon: this.pingLng });
-  }
-
-  syncPingLocationFromInputs(): void {
-    const lat = Number(this.pingLat);
-    const lon = Number(this.pingLng);
-    if (Number.isFinite(lat) && Number.isFinite(lon)) {
-      this.pingLocation.set({ lat, lon });
-    }
-  }
-
   useMyLocationForPing(): void {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      this.onPingLocationSelected({ lat: -12.0464, lon: -77.0428 });
+    this.readGps(false);
+  }
+
+  toggleAutoPing(): void {
+    if (this.autoPing()) {
+      this.stopAutoPing();
       return;
     }
+    if (!this.activeCommute() || !navigator.geolocation) {
+      this.gpsError.set('El GPS no está disponible en este navegador.');
+      return;
+    }
+    this.autoPing.set(true);
+    this.readGps(true);
+    this.pingTimer = setInterval(() => this.readGps(true), this.pingInterval * 1000);
+  }
 
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        this.onPingLocationSelected({
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude,
-        });
-        this.toast.info(this.languageService.ui('Ubicación GPS obtenida.'));
-      },
-      () => {
-        this.onPingLocationSelected({ lat: -12.0464, lon: -77.0428 });
-        this.toast.info(
-          this.languageService.ui('Usando ubicación de referencia en Lima Centro.'),
-        );
-      },
-      { enableHighAccuracy: true, timeout: 6000 },
-    );
+  private stopAutoPing(): void {
+    clearInterval(this.pingTimer);
+    this.autoPing.set(false);
+    this.gpsRequest++;
+    this.gpsBusy.set(false);
+  }
+
+  private readGps(send: boolean): void {
+    const trip = this.activeCommute();
+    if (!trip || this.gpsBusy()) return;
+    if (!navigator.geolocation) {
+      this.gpsError.set('El GPS no está disponible en este navegador.');
+      return;
+    }
+    const request = ++this.gpsRequest;
+    const isCurrent = () => request === this.gpsRequest && trip.id === this.activeCommute()?.id;
+    this.gpsBusy.set(true);
+    this.gpsError.set('');
+    navigator.geolocation.getCurrentPosition((position) => {
+      if (!isCurrent()) return;
+      const { latitude, longitude, speed } = position.coords;
+      const kmh = speed !== null && Number.isFinite(speed) && speed >= 0
+        ? Math.round(speed * 36) / 10 : null;
+      this.pingLocation.set({ lat: latitude, lon: longitude });
+      this.pingSpeed.set(kmh);
+      if (!send) {
+        this.gpsBusy.set(false);
+        return;
+      }
+      this.commuteService.recordTelemetry(trip.id, {
+        latitude, longitude, speed: kmh ?? 0,
+        recordedAt: new Date(position.timestamp).toISOString(),
+      }).pipe(
+        timeout(15000),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => { if (isCurrent()) this.gpsBusy.set(false); }),
+      ).subscribe({
+        next: (ping) => {
+          if (!isCurrent()) return;
+          this.telemetry.update((items) => [ping, ...items]);
+          if (!this.autoPing()) this.toast.success('GPS Ping registrado');
+        },
+        error: () => {
+          if (isCurrent()) this.gpsError.set('No se pudo enviar el ping GPS.');
+        },
+      });
+    }, (error) => {
+      if (!isCurrent()) return;
+      if (error.code === 1) this.stopAutoPing();
+      this.gpsBusy.set(false);
+      this.gpsError.set('No se pudo obtener tu ubicación. Revisa los permisos del GPS.');
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
   }
 
   openPingOnMap(ping: TelemetryPingResource): void {
@@ -235,28 +285,7 @@ export class Journey {
   }
 
   sendPing(): void {
-    const active = this.activeCommute();
-    if (!active) return;
-
-    this.busy.set(true);
-    this.commuteService
-      .recordTelemetry(active.id, {
-        latitude: Number(this.pingLat),
-        longitude: Number(this.pingLng),
-        speed: Number(this.pingSpeed),
-        recordedAt: new Date().toISOString(),
-      })
-      .subscribe({
-        next: () => {
-          this.busy.set(false);
-          this.toast.success('GPS Ping registrado');
-          this.loadActiveDetails(active.id);
-        },
-        error: (err) => {
-          this.busy.set(false);
-          this.toast.error(extractProblemMessage(err, 'Error al registrar ping GPS.'));
-        },
-      });
+    this.readGps(true);
   }
 
   delayActiveCommute(): void {
@@ -298,15 +327,14 @@ export class Journey {
     const description =
       this.incidentDescription.trim() ||
       `Ping ${this.severityLabel(severity)} (${this.incidentType})`;
-    const lat = Number(this.pingLat);
-    const lon = Number(this.pingLng);
+    const position = this.pingLocation();
     this.busy.set(true);
     this.commuteService
       .triggerIncident(active.id, {
         type: this.incidentType,
         severity,
         description,
-        ...(Number.isFinite(lat) && Number.isFinite(lon) ? { latitude: lat, longitude: lon } : {}),
+        ...(position ? { latitude: position.lat, longitude: position.lon } : {}),
       })
       .subscribe({
         next: (created) => {
@@ -350,6 +378,7 @@ export class Journey {
     if (!active) return;
 
     this.busy.set(true);
+    this.stopAutoPing();
     this.commuteService.arriveCommute(active.id).subscribe({
       next: () => {
         this.busy.set(false);

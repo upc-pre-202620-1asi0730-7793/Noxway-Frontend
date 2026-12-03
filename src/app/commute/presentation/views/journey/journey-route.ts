@@ -129,6 +129,7 @@ export class JourneyRoute {
   readonly transport = input.required<string>();
   readonly showDuration = input(false);
   readonly formatDuration = formatJourneyDuration;
+  readonly routePoints = output<[number, number][]>();
   readonly estimatedMinutes = output<number | null>();
   readonly accountRevision = input.required<number>();
   private readonly language = inject(LanguageService);
@@ -197,6 +198,7 @@ export class JourneyRoute {
     await this.request(async (key, signal) => {
       this.candidates.set(null);
       this.result.set(null);
+      this.routePoints.emit([]);
       const [from, to] = await Promise.all([
         this.search(this.origin(), signal),
         this.search(this.destination(), signal),
@@ -227,6 +229,7 @@ export class JourneyRoute {
     signal: AbortSignal,
   ): Promise<void> {
     this.result.set(null);
+    this.routePoints.emit([]);
     const profile = costing[this.transport()];
     if (!profile) throw new Error('Unsupported transport');
     const locations = [
@@ -251,15 +254,17 @@ export class JourneyRoute {
     const route = data.routes?.[0];
     if (!route || route.geometry.coordinates.length < 2) throw new Error('Empty route');
     if (!signal.aborted && key === this.key()) {
+      const points: [number, number][] = route.geometry.coordinates.map(([lon, lat]) => [lat, lon]);
       const estimatedMinutes = Math.max(1, Math.round(route.duration / 60));
       this.result.set({
         key,
         route: {
-          points: route.geometry.coordinates.map(([lon, lat]) => [lat, lon]),
+          points,
           distance: route.distance,
           estimatedMinutes,
         },
       });
+      this.routePoints.emit(points);
       this.estimatedMinutes.emit(estimatedMinutes);
     }
   }

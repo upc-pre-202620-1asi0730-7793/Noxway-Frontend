@@ -60,44 +60,46 @@
             <button
               type="button"
               class="nx-btn nx-btn-secondary nx-btn-sm"
-              (click)="useMyLocationForPing()">
+              [disabled]="gpsBusy() || autoPing()" (click)="useMyLocationForPing()">
               {{ languageService.ui('Usar mi ubicación') }}
             </button>
           </div>
           <div class="nx-ping-map-wrap">
-            <app-report-location
-              [location]="pingLocation()"
-              (locationChange)="onPingLocationSelected($event)" />
+            <app-report-location [location]="pingLocation()" [route]="routePoints()" [tracking]="true" />
           </div>
-          <div class="nx-form-grid">
+          <dl class="nx-form-grid nx-gps-readings">
             <div class="nx-field">
-              <label class="nx-label" for="j-lat">{{ languageService.ui('Latitud') }}</label>
-              <input
-                id="j-lat"
-                class="nx-input"
-                type="number"
-                step="0.0001"
-                [(ngModel)]="pingLat"
-                (ngModelChange)="syncPingLocationFromInputs()" />
+              <dt>{{ languageService.ui('Latitud') }}</dt>
+              <dd>{{ (pingLocation()?.lat | number: '1.5-5') ?? '—' }}</dd>
             </div>
             <div class="nx-field">
-              <label class="nx-label" for="j-lng">{{ languageService.ui('Longitud') }}</label>
-              <input
-                id="j-lng"
-                class="nx-input"
-                type="number"
-                step="0.0001"
-                [(ngModel)]="pingLng"
-                (ngModelChange)="syncPingLocationFromInputs()" />
+              <dt>{{ languageService.ui('Longitud') }}</dt>
+              <dd>{{ (pingLocation()?.lon | number: '1.5-5') ?? '—' }}</dd>
             </div>
             <div class="nx-field">
-              <label class="nx-label" for="j-spd">{{ languageService.ui('Velocidad (km/h)') }}</label>
-              <input id="j-spd" class="nx-input" type="number" [(ngModel)]="pingSpeed" />
+              <dt>{{ languageService.ui('Velocidad (km/h)') }}</dt>
+              <dd>{{ pingSpeed() ?? '—' }}</dd>
             </div>
-          </div>
-          <button type="button" class="nx-btn nx-btn-primary nx-btn-sm" [disabled]="busy()" (click)="sendPing()">
+          </dl>
+          <button type="button" class="nx-btn nx-btn-primary nx-btn-sm" [disabled]="gpsBusy() || autoPing()" (click)="sendPing()">
             {{ languageService.ui('Enviar Ping GPS') }}
           </button>
+          <div class="nx-actions">
+            <label class="nx-field">
+              {{ languageService.ui('Intervalo de envío') }}
+              <select class="nx-select" [(ngModel)]="pingInterval" [disabled]="autoPing()">
+                <option [ngValue]="30">30 s</option>
+                <option [ngValue]="60">1 min</option>
+                <option [ngValue]="120">2 min</option>
+              </select>
+            </label>
+            <button type="button" class="nx-btn nx-btn-secondary nx-btn-sm" [disabled]="gpsBusy() && !autoPing()" [attr.aria-pressed]="autoPing()" (click)="toggleAutoPing()">
+              {{ languageService.ui(autoPing() ? 'Detener pings automáticos' : 'Activar pings automáticos') }}
+            </button>
+          </div>
+          @if (gpsError()) {
+            <p role="status" class="nx-muted">{{ languageService.ui(gpsError()) }}</p>
+          }
         </div>
 
         <!-- Incident / 3-Tier Emergency Ping Box -->
@@ -324,6 +326,7 @@
     [transport]="activeCommute()?.transport ?? transport"
     [showDuration]="activeCommute() !== null"
     [accountRevision]="actorContext.revision()"
+    (routePoints)="routePoints.set($event)"
     (estimatedMinutes)="applyRouteEstimate($event)"
   />
 

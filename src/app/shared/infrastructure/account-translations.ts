@@ -1,4 +1,11 @@
 export const accountTranslations: Readonly<Record<string, string>> = {
+  "No se pudo obtener tu ubicación. Revisa los permisos del GPS.": "Could not get your location. Check GPS permissions.",
+  "No se pudo enviar el ping GPS.": "Could not send the GPS ping.",
+  "El GPS no está disponible en este navegador.": "GPS is unavailable in this browser.",
+  "Activar pings automáticos": "Start automatic pings",
+  "Detener pings automáticos": "Stop automatic pings",
+  "Intervalo de envío": "Send interval",
+  "Mapa de seguimiento GPS": "GPS tracking map",
   "No pudimos consultar la ruta. Revisa las direcciones o inténtalo de nuevo.": "Could not get the route. Check the addresses or try again.",
   "Selecciona el origen y el destino en los resultados.": "Select an origin and destination from the results.",
   "No encontramos el origen o el destino. Prueba con una dirección y el distrito.": "Origin or destination not found. Try a street address and district.",
