@@ -104,10 +104,8 @@ export class ReportLocation implements AfterViewInit, OnDestroy {
 
     effect(() => {
       const point = this.location();
-      const tracking = this.tracking();
       this.markers?.clearLayers();
       if (point && this.markers) {
-        if (tracking) this.leafletMap?.panInside([point.lat, point.lon], { padding: [24, 24] });
         circleMarker([point.lat, point.lon], {
           radius: 9,
           color: '#ffffff',

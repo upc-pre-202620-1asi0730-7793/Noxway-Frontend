@@ -327,6 +327,7 @@
     [origin]="activeCommute()?.origin ?? origin"
     [destination]="activeCommute()?.destination ?? destination"
     [transport]="activeCommute()?.transport ?? transport"
+    [userLocation]="activeCommute() ? pingLocation() : null"
     [showDuration]="activeCommute() !== null"
     [accountRevision]="actorContext.revision()"
     (routePoints)="routePoints.set($event)"

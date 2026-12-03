@@ -11,7 +11,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { circleMarker, map, polyline, tileLayer } from 'leaflet';
+import { circleMarker, layerGroup, map, polyline, tileLayer, type LayerGroup } from 'leaflet';
 import { LanguageService } from '../../../../shared/infrastructure/language.service';
 
 interface Place {
@@ -128,6 +128,8 @@ export class JourneyRoute {
   readonly destination = input.required<string>();
   readonly transport = input.required<string>();
   readonly showDuration = input(false);
+  readonly userLocation = input<{ lat: number; lon: number } | null>(null);
+  private readonly userLayer = signal<LayerGroup | null>(null);
   readonly formatDuration = formatJourneyDuration;
   readonly routePoints = output<[number, number][]>();
   readonly estimatedMinutes = output<number | null>();
@@ -186,7 +188,26 @@ export class JourneyRoute {
         fillOpacity: 1,
       }).addTo(leaflet);
       leaflet.fitBounds(line.getBounds(), { padding: [24, 24], maxZoom: 17 });
-      cleanup(() => leaflet.remove());
+      this.userLayer.set(layerGroup().addTo(leaflet));
+      cleanup(() => {
+        this.userLayer.set(null);
+        leaflet.remove();
+      });
+    });
+
+    effect(() => {
+      const layer = this.userLayer();
+      const point = this.userLocation();
+      layer?.clearLayers();
+      if (layer && point) {
+        circleMarker([point.lat, point.lon], {
+          radius: 8,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: '#2563eb',
+          fillOpacity: 1,
+        }).addTo(layer);
+      }
     });
   }
 
