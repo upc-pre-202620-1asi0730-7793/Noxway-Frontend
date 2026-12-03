@@ -1,334 +1,764 @@
 <div class="nx-page">
   <div class="nx-header">
     <div>
-      <h2 class="nx-title">{{ languageService.ui('Planes, Beneficios & Grupo Familiar') }}</h2>
+      <h2 class="nx-title">{{ languageService.ui('Beneficios y planes') }}</h2>
       <p class="nx-subtitle">
-        {{
-          languageService.ui(
-            'Suscripciones Essential, Sentinel Pro y Family Crew, pagos offline, cupones y referidos.'
-          )
-        }}
+        {{ languageService.ui('Elige tu protección y consulta tus beneficios en un solo lugar.') }}
       </p>
     </div>
-    <button type="button" class="nx-btn nx-btn-secondary" (click)="loadAll()">
+    <button
+      type="button"
+      class="nx-btn nx-btn-secondary"
+      [disabled]="busy() || loading()"
+      (click)="loadAll()"
+    >
       {{ languageService.ui('Actualizar') }}
     </button>
   </div>
 
-  @if (loading()) {
-    <div class="nx-card">
-      <p class="nx-muted">{{ languageService.ui('Cargando catálogo de planes y beneficios...') }}</p>
-    </div>
-  } @else {
-    <!-- Plans Catalog -->
-    <section class="nx-card">
-      <div class="nx-card-header">
-        <h3 class="nx-card-title">{{ languageService.ui('Catálogo de Planes Noxway') }}</h3>
-      </div>
+  <nav class="nx-benefit-nav" aria-label="Beneficios y planes">
+    <button
+      type="button"
+      class="nx-btn"
+      [class.nx-btn-primary]="section() === 'plans'"
+      [attr.aria-pressed]="section() === 'plans'"
+      (click)="section.set('plans')"
+    >
+      {{ languageService.ui('Planes y pagos') }}
+    </button>
+    <button
+      type="button"
+      class="nx-btn"
+      [class.nx-btn-primary]="section() === 'benefits'"
+      [attr.aria-pressed]="section() === 'benefits'"
+      (click)="section.set('benefits')"
+    >
+      {{ languageService.ui('Beneficios y cupones') }}
+    </button>
+    <button
+      type="button"
+      class="nx-btn"
+      [class.nx-btn-primary]="section() === 'family'"
+      [attr.aria-pressed]="section() === 'family'"
+      (click)="section.set('family')"
+    >
+      {{ languageService.ui('Familia y referidos') }}
+    </button>
+  </nav>
 
-      <div class="nx-grid-3">
-        @for (plan of plans(); track plan.id) {
-          <div class="nx-card nx-plan-card">
-            <div class="nx-card-header">
-              <strong>{{ plan.name }}</strong>
-              <span class="nx-badge nx-badge-emerald">{{ languageService.code(plan.code) }}</span>
-            </div>
-            <div class="nx-kpi-value">S/ {{ plan.monthlyPrice | number: '1.2-2' }}</div>
-            <div class="nx-muted">
-              {{ languageService.ui('Hasta') }} {{ plan.maxContacts }} {{ languageService.ui('contacto(s)') }} · {{ plan.maxWorkers }} {{ languageService.ui('trabajador(es)') }}
-            </div>
-            <button
-              type="button"
-              class="nx-btn nx-btn-primary nx-btn-sm"
-              [disabled]="busy()"
-              (click)="subscribePlan(plan)">
-              {{ languageService.ui('Suscribirme') }}
-            </button>
-          </div>
-        }
+  @if (checkoutReceipt(); as receipt) {
+    <section class="nx-card nx-checkout-success" role="status">
+      <span class="nx-badge nx-badge-emerald">{{ languageService.ui('Compra completada') }}</span>
+      <h3>{{ receipt.planName }} · {{ languageService.ui('Plan activado') }}</h3>
+      <p>
+        {{ paymentMethodLabel(receipt.method) }} · S/ {{ receipt.amount | number: '1.2-2' }} ·
+        {{ languageService.ui('Vence') }} {{ receipt.endsAt | date: 'shortDate' }}
+      </p>
+      <div class="nx-actions">
+        <button
+          type="button"
+          class="nx-btn nx-btn-primary"
+          (click)="section.set('benefits'); checkoutReceipt.set(null)"
+        >
+          {{ languageService.ui('Ver mis beneficios') }}
+        </button>
+        <button type="button" class="nx-btn nx-btn-secondary" (click)="checkoutReceipt.set(null)">
+          {{ languageService.ui('Cerrar') }}
+        </button>
       </div>
     </section>
+  }
 
-    <!-- Subscriptions & Offline Payments -->
-    <div class="nx-grid-2">
-      <section class="nx-card">
-        <div class="nx-card-header">
-          <h3 class="nx-card-title">{{ languageService.ui('Mis Suscripciones') }}</h3>
-          <span class="nx-badge nx-badge-slate">{{ subscriptions().length }}</span>
-        </div>
-
-        <div class="nx-list">
-          @for (sub of subscriptions(); track sub.id) {
-            <div class="nx-list-item">
-              <div>
-                <strong>{{ sub.planName }} ({{ languageService.code(sub.planCode) }})</strong>
-                <div class="nx-muted">
-                  {{ sub.owner ? languageService.ui('Propietario') : languageService.ui('Miembro invitado') }} · {{ languageService.ui('Vence') }} {{ sub.endsAt | date: 'shortDate' }}
-                </div>
-              </div>
-              <div class="nx-actions">
-                <span
-                  class="nx-badge"
-                  [class.nx-badge-emerald]="sub.status === 'ACTIVE'"
-                  [class.nx-badge-amber]="sub.status === 'PENDING_PAYMENT'"
-                  [class.nx-badge-red]="sub.status === 'CANCELLED'">
-                  {{ languageService.code(sub.status) }}
-                </span>
-                @if (sub.status === 'PENDING_PAYMENT' && !hasPendingPayment(sub.id)) {
-                  <button
-                    type="button"
-                    class="nx-btn nx-btn-primary nx-btn-sm"
-                    (click)="requestPayment(sub.id)">
-                    {{ languageService.ui('Solicitar Pago') }}
-                  </button>
-                }
-                @if (sub.status !== 'CANCELLED' && sub.owner) {
-                  <button
-                    type="button"
-                    class="nx-btn nx-btn-secondary nx-btn-sm"
-                    (click)="cancelSub(sub.id)">
-                    {{ languageService.ui('Cancelar') }}
-                  </button>
-                }
-              </div>
-            </div>
-          } @empty {
-            <div class="nx-empty">{{ languageService.ui('Sin suscripciones registradas.') }}</div>
-          }
-        </div>
-      </section>
-
-      <!-- Offline Payments -->
-      <section class="nx-card">
-        <div class="nx-card-header">
-          <h3 class="nx-card-title">{{ languageService.ui('Pagos Offline (Yape / Plin / Agente)') }}</h3>
-        </div>
-
-        <div class="nx-field">
-          <label class="nx-label" for="off-ref">{{ languageService.ui('Referencia de comprobante') }}</label>
-          <input
-            id="off-ref"
-            class="nx-input"
-            [(ngModel)]="offlineReference"
-            placeholder="Ej. YAPE-987654" />
-        </div>
-
-        <div class="nx-list">
-          @for (pay of payments(); track pay.id) {
-            <div class="nx-list-item">
-              <div>
-                <strong>{{ languageService.code(pay.planCode) }} · {{ pay.currency }} {{ pay.amount }}</strong>
-                <div class="nx-muted">
-                  {{ pay.workerName }} · {{ languageService.ui('Ref') }}: {{ pay.reference || languageService.ui('Pendiente') }}
-                </div>
-              </div>
-              <div class="nx-actions">
-                <span
-                  class="nx-badge"
-                  [class.nx-badge-amber]="pay.status === 'PENDING'"
-                  [class.nx-badge-emerald]="pay.status === 'CONFIRMED'"
-                  [class.nx-badge-red]="pay.status === 'REJECTED'">
-                  {{ languageService.code(pay.status) }}
-                </span>
-                @if (actorContext.isAdmin() && pay.status === 'PENDING') {
-                  <button
-                    type="button"
-                    class="nx-btn nx-btn-success nx-btn-sm"
-                    (click)="confirmOffline(pay.id)">
-                    {{ languageService.ui('Confirmar') }}
-                  </button>
-                  <button
-                    type="button"
-                    class="nx-btn nx-btn-danger nx-btn-sm"
-                    (click)="rejectPayment(pay.id)">
-                    {{ languageService.ui('Rechazar') }}
-                  </button>
-                }
-              </div>
-            </div>
-          } @empty {
-            <div class="nx-empty">{{ languageService.ui('No hay pagos registrados.') }}</div>
-          }
-        </div>
-      </section>
+  @if (loading()) {
+    <div class="nx-card" role="status">
+      {{ languageService.ui('Cargando catálogo de planes y beneficios...') }}
     </div>
-
-    <!-- Collective Benefits & Claims -->
-    <div class="nx-grid-2">
+  } @else {
+    @if (section() === 'plans') {
       <section class="nx-card">
-        <div class="nx-card-header">
-          <h3 class="nx-card-title">{{ languageService.ui('Beneficios Colectivos') }}</h3>
-          <span class="nx-badge nx-badge-emerald">{{ benefits().length }}</span>
-        </div>
-        <div class="nx-list">
-          @for (benefit of benefits(); track benefit.id) {
-            <div class="nx-list-item">
-              <div>
-                <strong>{{ benefit.name }}</strong>
-                <span class="nx-badge nx-badge-slate" style="margin-left: 8px">{{ languageService.code(benefit.planCode) }}</span>
-                <div class="nx-muted">{{ benefit.description }}</div>
+        <h3 class="nx-card-title">{{ languageService.ui('Elige tu plan') }}</h3>
+        <div class="nx-grid-3">
+          @for (plan of plans(); track plan.id) {
+            <div class="nx-card nx-plan-card">
+              <strong>{{ plan.name }}</strong>
+              <div class="nx-kpi-value">
+                S/ {{ plan.monthlyPrice | number: '1.2-2' }}
+                <small>{{ languageService.ui('al mes') }}</small>
               </div>
+              <p class="nx-muted">
+                {{ languageService.ui('Hasta') }} {{ plan.maxContacts }}
+                {{ languageService.ui('contacto(s)') }} · {{ plan.maxWorkers }}
+                {{ languageService.ui('trabajador(es)') }}
+              </p>
               <button
                 type="button"
-                class="nx-btn nx-btn-primary nx-btn-sm"
-                (click)="claimBenefit(benefit.id)">
-                {{ languageService.ui('Canjear') }}
+                class="nx-btn nx-btn-primary"
+                [disabled]="busy() || planUnavailable(plan)"
+                (click)="choosePlan(plan)"
+              >
+                {{ languageService.ui(planAction(plan)) }}
               </button>
             </div>
           }
         </div>
-      </section>
+        @if (selectedPlan(); as plan) {
+          <div class="nx-checkout" aria-live="polite">
+            <h4>
+              {{ plan.name }} · S/ {{ plan.monthlyPrice | number: '1.2-2' }}
+              {{ languageService.ui('al mes') }}
+            </h4>
+            @if (plan.monthlyPrice > 0 && simulationEnabled()) {
+              <ol
+                class="nx-checkout-steps"
+                [attr.aria-label]="languageService.ui('Proceso de compra')"
+              >
+                <li [attr.aria-current]="checkoutStep() === 'method' ? 'step' : null">
+                  1. {{ languageService.ui('Método de pago') }}
+                </li>
+                <li [attr.aria-current]="checkoutStep() === 'review' ? 'step' : null">
+                  2. {{ languageService.ui('Confirmar compra') }}
+                </li>
+              </ol>
+              @if (checkoutStep() === 'method') {
+                <fieldset class="nx-methods" [disabled]="busy()">
+                  <legend>{{ languageService.ui('Elige cómo quieres pagar') }}</legend>
+                  @for (method of paymentMethods; track method) {
+                    <label
+                      class="nx-method"
+                      [class.nx-method-selected]="paymentMethod() === method"
+                    >
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        [value]="method"
+                        [checked]="paymentMethod() === method"
+                        (change)="choosePaymentMethod(method)"
+                      />
+                      <strong>{{ paymentMethodLabel(method) }}</strong>
+                    </label>
+                  }
+                </fieldset>
+                @if (paymentMethod() === 'CARD') {
+                  <fieldset class="nx-card-fields">
+                    <legend>{{ languageService.ui('Datos de la tarjeta') }}</legend>
+                    <div class="nx-grid-2">
+                      <label class="nx-field">
+                        <span class="nx-label">{{ languageService.ui('Titular') }}</span>
+                        <input
+                          class="nx-input"
+                          type="text"
+                          inputmode="text"
+                          autocomplete="off"
+                          maxlength="60"
+                          [(ngModel)]="card.holder"
+                        />
+                      </label>
 
-      <section class="nx-card">
-        <div class="nx-card-header">
-          <h3 class="nx-card-title">{{ languageService.ui('Mis Cupones Canjeados') }}</h3>
-          <span class="nx-badge nx-badge-blue">{{ claims().length }}</span>
-        </div>
-        <div class="nx-list">
-          @for (claim of claims(); track claim.id) {
-            <div class="nx-list-item">
-              <div>
-                <strong>{{ claim.benefitName }}</strong>
-                <div class="nx-muted">{{ claim.benefitDescription }}</div>
+                      <label class="nx-field">
+                        <span class="nx-label">{{ languageService.ui('Número de tarjeta') }}</span>
+                        <input
+                          class="nx-input"
+                          type="text"
+                          inputmode="numeric"
+                          autocomplete="off"
+                          maxlength="23"
+                          [(ngModel)]="card.number"
+                        />
+                      </label>
+
+                      <label class="nx-field">
+                        <span class="nx-label">{{
+                          languageService.ui('Vencimiento (MM/AA)')
+                        }}</span>
+                        <input
+                          class="nx-input"
+                          type="text"
+                          inputmode="numeric"
+                          autocomplete="off"
+                          maxlength="5"
+                          [(ngModel)]="card.expiry"
+                        />
+                      </label>
+
+                      <label class="nx-field">
+                        <span class="nx-label">{{
+                          languageService.ui('Código de seguridad')
+                        }}</span>
+                        <input
+                          class="nx-input"
+                          type="password"
+                          inputmode="numeric"
+                          autocomplete="off"
+                          maxlength="4"
+                          [(ngModel)]="card.cvv"
+                        />
+                      </label>
+                    </div>
+                  </fieldset>
+                }
+                <div class="nx-actions">
+                  <button
+                    type="button"
+                    class="nx-btn nx-btn-primary"
+                    [disabled]="
+                      busy() || !paymentMethod() || (paymentMethod() === 'CARD' && !cardIsValid())
+                    "
+                    (click)="reviewCheckout()"
+                  >
+                    {{ languageService.ui('Continuar') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="nx-btn nx-btn-secondary"
+                    [disabled]="busy()"
+                    (click)="clearCard(); selectedPlan.set(null)"
+                  >
+                    {{ languageService.ui('Cancelar') }}
+                  </button>
+                </div>
+              } @else {
+                <h4>{{ languageService.ui('Resumen de compra') }}</h4>
+                <dl class="nx-order-summary">
+                  <div>
+                    <dt>{{ languageService.ui('Plan') }}</dt>
+                    <dd>{{ plan.name }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ languageService.ui('Método de pago') }}</dt>
+                    <dd>{{ paymentMethodLabel(paymentMethod()!) }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ languageService.ui('Vigencia') }}</dt>
+                    <dd>{{ languageService.ui('30 días, sin renovación automática') }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ languageService.ui('Subtotal') }}</dt>
+                    <dd>
+                      S/ {{ plan.monthlyPrice - includedIgv(plan.monthlyPrice) | number: '1.2-2' }}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{{ languageService.ui('IGV incluido (18 %)') }}</dt>
+                    <dd>S/ {{ includedIgv(plan.monthlyPrice) | number: '1.2-2' }}</dd>
+                  </div>
+                  <div>
+                    <dt>{{ languageService.ui('Total') }}</dt>
+                    <dd>
+                      <strong>S/ {{ plan.monthlyPrice | number: '1.2-2' }}</strong>
+                    </dd>
+                  </div>
+                </dl>
+                <p>
+                  {{ languageService.ui('Al confirmar el pago se activará tu plan.') }}
+                </p>
+                @if (checkoutError()) {
+                  <p class="nx-checkout-error" role="alert">{{ checkoutError() }}</p>
+                }
+                <div class="nx-actions">
+                  <button
+                    type="button"
+                    class="nx-btn nx-btn-primary"
+                    [disabled]="busy()"
+                    (click)="confirmSimulatedCheckout()"
+                  >
+                    {{ languageService.ui(busy() ? 'Confirmando...' : 'Confirmar pago') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="nx-btn nx-btn-secondary"
+                    [disabled]="busy()"
+                    (click)="checkoutStep.set('method')"
+                  >
+                    {{ languageService.ui('Cambiar método') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="nx-btn nx-btn-secondary"
+                    [disabled]="busy()"
+                    (click)="clearCard(); selectedPlan.set(null)"
+                  >
+                    {{ languageService.ui('Cancelar') }}
+                  </button>
+                </div>
+              }
+            } @else {
+              <p>
+                {{
+                  languageService.ui(
+                    plan.monthlyPrice > 0
+                      ? 'Se creará una solicitud. El plan se activa cuando un administrador valida el pago realizado fuera de la aplicación.'
+                      : 'Este plan es gratuito y no requiere un pago.'
+                  )
+                }}
+              </p>
+              <div class="nx-actions">
+                <button
+                  type="button"
+                  class="nx-btn nx-btn-primary"
+                  [disabled]="busy() || planUnavailable(plan)"
+                  (click)="subscribePlan(plan)"
+                >
+                  {{
+                    languageService.ui(
+                      plan.monthlyPrice > 0 ? 'Confirmar solicitud' : 'Activar plan gratuito'
+                    )
+                  }}
+                </button>
+                <button
+                  type="button"
+                  class="nx-btn nx-btn-secondary"
+                  [disabled]="busy()"
+                  (click)="clearCard(); selectedPlan.set(null)"
+                >
+                  {{ languageService.ui('Volver') }}
+                </button>
               </div>
-              <span class="nx-badge nx-badge-emerald nx-mono">{{ claim.code }}</span>
-            </div>
-          } @empty {
-            <div class="nx-empty">{{ languageService.ui('Todavía no has canjeado beneficios.') }}</div>
-          }
-        </div>
+            }
+          </div>
+        }
       </section>
-    </div>
 
-    <!-- Family Crew & Referrals -->
-    <div class="nx-grid-2">
-      <section class="nx-card">
-        <div class="nx-card-header">
-          <h3 class="nx-card-title">{{ languageService.ui('Cuadrilla Familiar') }}</h3>
-        </div>
+      <div class="nx-grid-2">
+        <section class="nx-card">
+          <h3 class="nx-card-title">{{ languageService.ui('Mis planes vigentes') }}</h3>
+          <div class="nx-list">
+            @for (sub of currentSubscriptions(); track sub.id) {
+              <div class="nx-subscription-item">
+                <div class="nx-list-item">
+                  <div>
+                    <strong>{{ sub.planName }}</strong>
+                    <div class="nx-muted">
+                      {{ languageService.ui(sub.owner ? 'Propietario' : 'Miembro invitado') }}
+                      @if (sub.status === 'ACTIVE') {
+                        · {{ languageService.ui('Vence') }} {{ sub.endsAt | date: 'shortDate' }}
+                      }
+                    </div>
+                  </div>
+                  <span
+                    class="nx-badge"
+                    [class.nx-badge-emerald]="sub.status === 'ACTIVE'"
+                    [class.nx-badge-amber]="sub.status === 'PENDING_PAYMENT'"
+                    >{{ languageService.code(sub.status) }}</span
+                  >
+                </div>
+                @if (sub.status === 'PENDING_PAYMENT') {
+                  <p class="nx-muted">
+                    {{
+                      languageService.ui(
+                        'Tu plan todavía no está activo. La activación requiere validar el pago.'
+                      )
+                    }}
+                  </p>
+                }
+                @if (sub.owner) {
+                  <div class="nx-actions">
+                    @if (sub.status === 'PENDING_PAYMENT' && !hasPendingPayment(sub.id)) {
+                      <button
+                        type="button"
+                        class="nx-btn nx-btn-primary nx-btn-sm"
+                        [disabled]="busy()"
+                        (click)="requestPayment(sub.id)"
+                      >
+                        {{ languageService.ui('Generar solicitud de pago') }}
+                      </button>
+                    }
+                    <button
+                      type="button"
+                      class="nx-btn nx-btn-secondary nx-btn-sm"
+                      [disabled]="busy()"
+                      (click)="cancelTarget.set(sub.id)"
+                    >
+                      {{
+                        languageService.ui(
+                          sub.status === 'PENDING_PAYMENT' ? 'Cancelar solicitud' : 'Cancelar plan'
+                        )
+                      }}
+                    </button>
+                  </div>
+                  @if (cancelTarget() === sub.id) {
+                    <div class="nx-checkout" role="group">
+                      <p>
+                        {{
+                          languageService.ui('¿Confirmas la cancelación de este plan o solicitud?')
+                        }}
+                      </p>
+                      <button
+                        type="button"
+                        class="nx-btn nx-btn-danger nx-btn-sm"
+                        [disabled]="busy()"
+                        (click)="cancelSub(sub.id)"
+                      >
+                        {{ languageService.ui('Sí, cancelar') }}
+                      </button>
+                      <button
+                        type="button"
+                        class="nx-btn nx-btn-secondary nx-btn-sm"
+                        [disabled]="busy()"
+                        (click)="cancelTarget.set(null)"
+                      >
+                        {{ languageService.ui('Volver') }}
+                      </button>
+                    </div>
+                  }
+                }
+              </div>
+            } @empty {
+              <p class="nx-empty">
+                {{ languageService.ui('No tienes planes activos ni solicitudes pendientes.') }}
+              </p>
+            }
+          </div>
+          @if (subscriptionHistory().length) {
+            <details class="nx-history">
+              <summary>
+                {{ languageService.ui('Historial de planes') }} ({{ subscriptionHistory().length }})
+              </summary>
+              @for (sub of subscriptionHistory(); track sub.id) {
+                <div class="nx-list-item">
+                  <strong>{{ sub.planName }}</strong
+                  ><span class="nx-badge nx-badge-slate">{{
+                    languageService.code(sub.status)
+                  }}</span>
+                </div>
+              }
+            </details>
+          }
+        </section>
 
-        @if (ownedFamilySub(); as familySub) {
-          <form class="nx-form-grid" (ngSubmit)="inviteCrewMember()">
+        <section class="nx-card">
+          <h3 class="nx-card-title">
+            {{
+              languageService.ui(
+                simulationEnabled()
+                  ? 'Mis pagos'
+                  : actorContext.isAdmin()
+                    ? 'Pagos por validar'
+                    : 'Mis solicitudes de pago'
+              )
+            }}
+          </h3>
+          <p class="nx-muted">
+            {{
+              languageService.ui(
+                simulationEnabled()
+                  ? 'Consulta tus pagos en el historial.'
+                  : actorContext.isAdmin()
+                    ? 'Confirma solo los pagos que hayas comprobado. Cada pago tiene su propia referencia.'
+                    : 'Los pagos se realizan fuera de la aplicación. Conserva tu comprobante para la validación del administrador.'
+              )
+            }}
+          </p>
+          <div class="nx-list">
+            @for (pay of pendingPayments(); track pay.id) {
+              <div class="nx-payment-item">
+                <div class="nx-list-item">
+                  <div>
+                    <strong
+                      >{{ languageService.code(pay.planCode) }} ·
+                      {{ pay.currency === 'PEN' ? 'S/' : pay.currency }}
+                      {{ pay.amount | number: '1.2-2' }}</strong
+                    >
+                    <div class="nx-muted">
+                      {{ pay.createdAt | date: 'shortDate' }}
+                      @if (actorContext.isAdmin()) {
+                        · {{ pay.workerName }}
+                      }
+                    </div>
+                  </div>
+                  <span class="nx-badge nx-badge-amber">{{
+                    languageService.ui('Pendiente de validación')
+                  }}</span>
+                </div>
+                @if (actorContext.isAdmin()) {
+                  <details class="nx-history">
+                    <summary>{{ languageService.ui('Revisar pago') }}</summary>
+                    <div class="nx-field">
+                      <label class="nx-label" [for]="'reference-' + pay.id">{{
+                        languageService.ui('Referencia de comprobante')
+                      }}</label>
+                      <input
+                        class="nx-input"
+                        [id]="'reference-' + pay.id"
+                        [(ngModel)]="offlineReferences[pay.id]"
+                        placeholder="Ej. YAPE-987654"
+                      />
+                    </div>
+                    <div class="nx-actions">
+                      <button
+                        type="button"
+                        class="nx-btn nx-btn-success nx-btn-sm"
+                        [disabled]="busy() || !offlineReferences[pay.id]?.trim()"
+                        (click)="confirmOffline(pay.id)"
+                      >
+                        {{ languageService.ui('Confirmar pago recibido') }}
+                      </button>
+                      <button
+                        type="button"
+                        class="nx-btn nx-btn-danger nx-btn-sm"
+                        [disabled]="busy()"
+                        (click)="rejectPayment(pay.id)"
+                      >
+                        {{ languageService.ui('Rechazar') }}
+                      </button>
+                    </div>
+                  </details>
+                }
+              </div>
+            } @empty {
+              <p class="nx-empty">
+                {{ languageService.ui('No hay pagos pendientes de validación.') }}
+              </p>
+            }
+          </div>
+          @if (paymentHistory().length) {
+            <details class="nx-history">
+              <summary>
+                {{ languageService.ui('Historial de pagos') }} ({{ paymentHistory().length }})
+              </summary>
+              @for (pay of paymentHistory(); track pay.id) {
+                <div class="nx-list-item">
+                  <div>
+                    <strong
+                      >{{ languageService.code(pay.planCode) }} ·
+                      {{ pay.currency === 'PEN' ? 'S/' : pay.currency }}
+                      {{ pay.amount | number: '1.2-2' }}</strong
+                    >
+                    <div class="nx-muted">
+                      {{ pay.createdAt | date: 'shortDate' }}
+                      @if (paymentReference(pay)) {
+                        · {{ paymentReference(pay) }}
+                      }
+                    </div>
+                    @if (isCancelledPayment(pay)) {
+                      <div class="nx-muted">
+                        {{ languageService.ui('La suscripción asociada está cancelada.') }}
+                      </div>
+                    }
+                  </div>
+                  <span class="nx-badge nx-badge-slate">{{
+                    pay.reference?.startsWith('SIM-')
+                      ? languageService.ui('Pago simulado')
+                      : languageService.code(pay.status)
+                  }}</span>
+                </div>
+              }
+            </details>
+          }
+        </section>
+      </div>
+    }
+
+    @if (section() === 'benefits') {
+      <!-- Collective Benefits & Claims -->
+      <div class="nx-grid-2">
+        <section class="nx-card">
+          <div class="nx-card-header">
+            <h3 class="nx-card-title">{{ languageService.ui('Beneficios Colectivos') }}</h3>
+            <span class="nx-badge nx-badge-emerald">{{ benefits().length }}</span>
+          </div>
+          <div class="nx-list">
+            @for (benefit of benefits(); track benefit.id) {
+              <div class="nx-list-item">
+                <div>
+                  <strong>{{ benefit.name }}</strong>
+                  <span class="nx-badge nx-badge-slate" style="margin-left: 8px">{{
+                    languageService.code(benefit.planCode)
+                  }}</span>
+                  <div class="nx-muted">{{ benefit.description }}</div>
+                </div>
+                <button
+                  type="button"
+                  class="nx-btn nx-btn-primary nx-btn-sm"
+                  (click)="claimBenefit(benefit.id)"
+                >
+                  {{ languageService.ui('Canjear') }}
+                </button>
+              </div>
+            }
+          </div>
+        </section>
+
+        <section class="nx-card">
+          <div class="nx-card-header">
+            <h3 class="nx-card-title">{{ languageService.ui('Mis Cupones Canjeados') }}</h3>
+            <span class="nx-badge nx-badge-blue">{{ claims().length }}</span>
+          </div>
+          <div class="nx-list">
+            @for (claim of claims(); track claim.id) {
+              <div class="nx-list-item">
+                <div>
+                  <strong>{{ claim.benefitName }}</strong>
+                  <div class="nx-muted">{{ claim.benefitDescription }}</div>
+                </div>
+                <span class="nx-badge nx-badge-emerald nx-mono">{{ claim.code }}</span>
+              </div>
+            } @empty {
+              <div class="nx-empty">
+                {{ languageService.ui('Todavía no has canjeado beneficios.') }}
+              </div>
+            }
+          </div>
+        </section>
+      </div>
+    }
+    @if (section() === 'family') {
+      <!-- Family Crew & Referrals -->
+      <div class="nx-grid-2">
+        <section class="nx-card">
+          <div class="nx-card-header">
+            <h3 class="nx-card-title">{{ languageService.ui('Cuadrilla Familiar') }}</h3>
+          </div>
+
+          @if (ownedFamilySub(); as familySub) {
+            <form class="nx-form-grid" (ngSubmit)="inviteCrewMember()">
+              <div class="nx-field nx-field-full">
+                <label class="nx-label" for="crew-email">{{
+                  languageService.ui('Invitar trabajador (email)')
+                }}</label>
+                <input
+                  id="crew-email"
+                  class="nx-input"
+                  type="email"
+                  name="inviteWorkerEmail"
+                  [(ngModel)]="inviteWorkerEmail"
+                  placeholder="trabajador@noxway.pe"
+                  required
+                />
+              </div>
+              <div class="nx-field nx-field-full">
+                <button type="submit" class="nx-btn nx-btn-primary nx-btn-sm">
+                  {{ languageService.ui('Invitar al Plan') }} {{ familySub.planName }}
+                </button>
+              </div>
+            </form>
+
+            <div class="nx-list">
+              @for (member of familyMembers(); track member.id) {
+                <div class="nx-list-item">
+                  <div>
+                    <strong>{{ member.workerName }}</strong>
+                    <div class="nx-muted">{{ member.workerEmail }}</div>
+                  </div>
+                  <div class="nx-actions">
+                    <span class="nx-badge nx-badge-blue">{{
+                      languageService.code(member.status)
+                    }}</span>
+                    @if (member.status !== 'REVOKED') {
+                      <button
+                        type="button"
+                        class="nx-btn nx-btn-secondary nx-btn-sm"
+                        (click)="removeCrewMember(member.id)"
+                      >
+                        {{ languageService.ui('Remover') }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <p class="nx-muted">
+              {{
+                languageService.ui(
+                  'Activa una suscripción de Cuadrilla Familiar para invitar hasta 5 trabajadores.'
+                )
+              }}
+            </p>
+          }
+
+          @if (invitations().length > 0) {
+            <div class="nx-list">
+              <div class="nx-kpi-label">
+                {{ languageService.ui('Invitaciones Familiares Recibidas') }}
+              </div>
+              @for (inv of invitations(); track inv.id) {
+                <div class="nx-list-item">
+                  <div>
+                    <strong>{{ inv.planName }}</strong> · {{ languageService.ui('de') }}
+                    {{ inv.ownerName }}
+                  </div>
+                  <div class="nx-actions">
+                    <span class="nx-badge nx-badge-amber">{{
+                      languageService.code(inv.status)
+                    }}</span>
+                    @if (inv.status === 'PENDING') {
+                      <button
+                        type="button"
+                        class="nx-btn nx-btn-success nx-btn-sm"
+                        (click)="respondInvitation(inv.id, true)"
+                      >
+                        {{ languageService.ui('Aceptar') }}
+                      </button>
+                      <button
+                        type="button"
+                        class="nx-btn nx-btn-danger nx-btn-sm"
+                        (click)="respondInvitation(inv.id, false)"
+                      >
+                        {{ languageService.ui('Rechazar') }}
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        </section>
+
+        <section class="nx-card">
+          <div class="nx-card-header">
+            <h3 class="nx-card-title">{{ languageService.ui('Programa de Referidos') }}</h3>
+            <span class="nx-badge nx-badge-emerald nx-mono">{{ myReferralCode() || '...' }}</span>
+          </div>
+
+          <form class="nx-form-grid" (ngSubmit)="applyReferralCode()">
             <div class="nx-field nx-field-full">
-              <label class="nx-label" for="crew-email">{{ languageService.ui('Invitar trabajador (email)') }}</label>
+              <label class="nx-label" for="ref-code">{{
+                languageService.ui('Ingresar código de referido')
+              }}</label>
               <input
-                id="crew-email"
+                id="ref-code"
                 class="nx-input"
-                type="email"
-                name="inviteWorkerEmail"
-                [(ngModel)]="inviteWorkerEmail"
-                placeholder="trabajador@noxway.pe"
-                required />
+                name="referralCodeInput"
+                [(ngModel)]="referralCodeInput"
+              />
             </div>
             <div class="nx-field nx-field-full">
               <button type="submit" class="nx-btn nx-btn-primary nx-btn-sm">
-                {{ languageService.ui('Invitar al Plan') }} {{ familySub.planName }}
+                {{ languageService.ui('Aplicar Código') }}
               </button>
             </div>
           </form>
 
           <div class="nx-list">
-            @for (member of familyMembers(); track member.id) {
+            @for (reward of rewards(); track reward.id) {
               <div class="nx-list-item">
                 <div>
-                  <strong>{{ member.workerName }}</strong>
-                  <div class="nx-muted">{{ member.workerEmail }}</div>
+                  <strong>+{{ reward.days }} {{ languageService.ui('días de protección') }}</strong>
+                  <div class="nx-muted">{{ reward.createdAt | date: 'shortDate' }}</div>
                 </div>
                 <div class="nx-actions">
-                  <span class="nx-badge nx-badge-blue">{{ languageService.code(member.status) }}</span>
-                  @if (member.status !== 'REVOKED') {
-                    <button
-                      type="button"
-                      class="nx-btn nx-btn-secondary nx-btn-sm"
-                      (click)="removeCrewMember(member.id)">
-                      {{ languageService.ui('Remover') }}
-                    </button>
-                  }
-                </div>
-              </div>
-            }
-          </div>
-        } @else {
-          <p class="nx-muted">
-            {{
-              languageService.ui(
-                'Activa una suscripción de Cuadrilla Familiar para invitar hasta 5 trabajadores.'
-              )
-            }}
-          </p>
-        }
-
-        @if (invitations().length > 0) {
-          <div class="nx-list">
-            <div class="nx-kpi-label">{{ languageService.ui('Invitaciones Familiares Recibidas') }}</div>
-            @for (inv of invitations(); track inv.id) {
-              <div class="nx-list-item">
-                <div>
-                  <strong>{{ inv.planName }}</strong> · {{ languageService.ui('de') }} {{ inv.ownerName }}
-                </div>
-                <div class="nx-actions">
-                  <span class="nx-badge nx-badge-amber">{{ languageService.code(inv.status) }}</span>
-                  @if (inv.status === 'PENDING') {
+                  <span class="nx-badge nx-badge-blue">{{
+                    languageService.code(reward.status)
+                  }}</span>
+                  @if (reward.status === 'AVAILABLE') {
                     <button
                       type="button"
                       class="nx-btn nx-btn-success nx-btn-sm"
-                      (click)="respondInvitation(inv.id, true)">
-                      {{ languageService.ui('Aceptar') }}
-                    </button>
-                    <button
-                      type="button"
-                      class="nx-btn nx-btn-danger nx-btn-sm"
-                      (click)="respondInvitation(inv.id, false)">
-                      {{ languageService.ui('Rechazar') }}
+                      (click)="redeemReward(reward.id)"
+                    >
+                      {{ languageService.ui('Canjear días') }}
                     </button>
                   }
                 </div>
               </div>
+            } @empty {
+              <div class="nx-empty">
+                {{ languageService.ui('Sin recompensas de referidos aún.') }}
+              </div>
             }
           </div>
-        }
-      </section>
-
-      <section class="nx-card">
-        <div class="nx-card-header">
-          <h3 class="nx-card-title">{{ languageService.ui('Programa de Referidos') }}</h3>
-          <span class="nx-badge nx-badge-emerald nx-mono">{{ myReferralCode() || '...' }}</span>
-        </div>
-
-        <form class="nx-form-grid" (ngSubmit)="applyReferralCode()">
-          <div class="nx-field nx-field-full">
-            <label class="nx-label" for="ref-code">{{ languageService.ui('Ingresar código de referido') }}</label>
-            <input id="ref-code" class="nx-input" name="referralCodeInput" [(ngModel)]="referralCodeInput" />
-          </div>
-          <div class="nx-field nx-field-full">
-            <button type="submit" class="nx-btn nx-btn-primary nx-btn-sm">{{ languageService.ui('Aplicar Código') }}</button>
-          </div>
-        </form>
-
-        <div class="nx-list">
-          @for (reward of rewards(); track reward.id) {
-            <div class="nx-list-item">
-              <div>
-                <strong>+{{ reward.days }} {{ languageService.ui('días de protección') }}</strong>
-                <div class="nx-muted">{{ reward.createdAt | date: 'shortDate' }}</div>
-              </div>
-              <div class="nx-actions">
-                <span class="nx-badge nx-badge-blue">{{ languageService.code(reward.status) }}</span>
-                @if (reward.status === 'AVAILABLE') {
-                  <button
-                    type="button"
-                    class="nx-btn nx-btn-success nx-btn-sm"
-                    (click)="redeemReward(reward.id)">
-                    {{ languageService.ui('Canjear días') }}
-                  </button>
-                }
-              </div>
-            </div>
-          } @empty {
-            <div class="nx-empty">{{ languageService.ui('Sin recompensas de referidos aún.') }}</div>
-          }
-        </div>
-      </section>
-    </div>
+        </section>
+      </div>
+    }
   }
 </div>

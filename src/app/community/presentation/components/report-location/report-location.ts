@@ -7,9 +7,20 @@ import {
   inject,
   input,
   model,
+  signal,
   viewChild,
 } from '@angular/core';
-import { circleMarker, layerGroup, map, tileLayer, type LayerGroup, type Map } from 'leaflet';
+import {
+  circleMarker,
+  divIcon,
+  marker,
+  layerGroup,
+  map,
+  polyline,
+  tileLayer,
+  type LayerGroup,
+  type Map,
+} from 'leaflet';
 import { LanguageService } from '../../../../shared/infrastructure/language.service';
 
 export interface ReportCoordinates {
@@ -24,18 +35,23 @@ export interface ReportCoordinates {
     <div
       #map
       class="nx-location-map"
-      [attr.aria-label]="languageService.ui('Mapa del lugar del aviso')"></div>
-    <div class="nx-location-footer">
-      <button type="button" class="nx-btn nx-btn-secondary nx-btn-sm" (click)="selectCenter()">
-        {{ languageService.ui('Marcar el centro del mapa') }}
-      </button>
-      @if (location(); as point) {
-        <p class="nx-location-status" role="status">
-          {{ languageService.ui('Ubicación marcada') }} · {{ point.lat.toFixed(5) }},
-          {{ point.lon.toFixed(5) }}
-        </p>
-      }
-    </div>
+      [attr.aria-label]="
+        languageService.ui(tracking() ? 'Mapa de seguimiento GPS' : 'Mapa del lugar del aviso')
+      "
+    ></div>
+    @if (!tracking()) {
+      <div class="nx-location-footer">
+        <button type="button" class="nx-btn nx-btn-secondary nx-btn-sm" (click)="selectCenter()">
+          {{ languageService.ui('Marcar el centro del mapa') }}
+        </button>
+        @if (location(); as point) {
+          <p class="nx-location-status" role="status">
+            {{ languageService.ui('Ubicación marcada') }} · {{ point.lat.toFixed(5) }},
+            {{ point.lon.toFixed(5) }}
+          </p>
+        }
+      </div>
+    }
   `,
   styles: `
     :host {
@@ -70,16 +86,45 @@ export class ReportLocation implements AfterViewInit, OnDestroy {
   private readonly container = viewChild.required<ElementRef<HTMLDivElement>>('map');
   private leafletMap?: Map;
   private markers?: LayerGroup;
+  private readonly routeLayer = signal<LayerGroup | null>(null);
   private resizeTimer?: ReturnType<typeof setTimeout>;
 
+  readonly movable = input(false);
+  readonly tracking = input(false);
+  readonly route = input<[number, number][]>([]);
   readonly location = model<ReportCoordinates | null>(null);
   readonly initialCenter = input<ReportCoordinates>({ lat: -12.0464, lon: -77.0428 });
 
   constructor() {
     effect(() => {
+      const layer = this.routeLayer();
+      const points = this.route();
+      layer?.clearLayers();
+      if (!layer || points.length < 2) return;
+      const line = polyline(points, { color: '#2563eb', weight: 5 }).addTo(layer);
+      this.leafletMap?.fitBounds(line.getBounds(), { padding: [20, 20], maxZoom: 16 });
+    });
+
+    effect(() => {
       const point = this.location();
+      const movable = this.movable();
       this.markers?.clearLayers();
-      if (point && this.markers) {
+      if (point && this.markers && movable) {
+        const pin = marker([point.lat, point.lon], {
+          draggable: true,
+          alt: this.languageService.ui('Simular ubicación'),
+          icon: divIcon({
+            className: '',
+            html: '<span style="display:block;width:18px;height:18px;border:2px solid white;border-radius:50%;background:#2563eb"></span>',
+            iconSize: [18, 18],
+            iconAnchor: [9, 9],
+          }),
+        }).addTo(this.markers);
+        pin.on('dragend', () => {
+          const { lat, lng } = pin.getLatLng().wrap();
+          this.select(lat, lng);
+        });
+      } else if (point && this.markers) {
         circleMarker([point.lat, point.lon], {
           radius: 9,
           color: '#ffffff',
@@ -101,6 +146,7 @@ export class ReportLocation implements AfterViewInit, OnDestroy {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     }).addTo(this.leafletMap);
+    this.routeLayer.set(layerGroup().addTo(this.leafletMap));
     this.markers = layerGroup().addTo(this.leafletMap);
 
     const existing = this.location();
@@ -115,6 +161,7 @@ export class ReportLocation implements AfterViewInit, OnDestroy {
     }
 
     this.leafletMap.on('click', ({ latlng }) => {
+      if (this.tracking() && !this.movable()) return;
       const wrapped = latlng.wrap();
       this.select(wrapped.lat, wrapped.lng);
     });

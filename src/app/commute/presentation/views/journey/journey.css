@@ -76,3 +76,8 @@
   font-size: 12px;
   color: var(--nx-danger-soft-text);
 }
+
+.nx-gps-readings dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}

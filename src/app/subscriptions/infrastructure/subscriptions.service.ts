@@ -8,6 +8,8 @@ import {
   CollectiveBenefitResource,
   PaymentTransactionResource,
   PlanResource,
+  SimulatedCheckoutReceipt,
+  SimulatedPaymentMethod,
   ReferralCodeResource,
   ReferralRewardResource,
   ReferralUseResource,
@@ -23,6 +25,21 @@ export class SubscriptionsService {
 
   getPlans(): Observable<PlanResource[]> {
     return this.http.get<PlanResource[]>(`${this.baseUrl}/plans`);
+  }
+
+  getSimulationAvailability(): Observable<{ enabled: boolean }> {
+    return this.http.get<{ enabled: boolean }>(`${this.baseUrl}/subscriptions/simulated-checkout`);
+  }
+
+  simulateCheckout(
+    planId: string,
+    method: SimulatedPaymentMethod,
+    requestId: string,
+  ): Observable<SimulatedCheckoutReceipt> {
+    return this.http.post<SimulatedCheckoutReceipt>(
+      `${this.baseUrl}/subscriptions/simulated-checkout`,
+      { planId, method, requestId },
+    );
   }
 
   getMySubscriptions(): Observable<SubscriptionResource[]> {
@@ -55,7 +72,10 @@ export class SubscriptionsService {
     });
   }
 
-  confirmOfflinePayment(paymentId: string, reference: string): Observable<PaymentTransactionResource> {
+  confirmOfflinePayment(
+    paymentId: string,
+    reference: string,
+  ): Observable<PaymentTransactionResource> {
     return this.http.post<PaymentTransactionResource>(
       `${this.baseUrl}/payments/${paymentId}/confirm-offline`,
       { reference },
@@ -63,7 +83,10 @@ export class SubscriptionsService {
   }
 
   rejectPayment(paymentId: string): Observable<PaymentTransactionResource> {
-    return this.http.post<PaymentTransactionResource>(`${this.baseUrl}/payments/${paymentId}/reject`, {});
+    return this.http.post<PaymentTransactionResource>(
+      `${this.baseUrl}/payments/${paymentId}/reject`,
+      {},
+    );
   }
 
   getBenefits(): Observable<CollectiveBenefitResource[]> {
@@ -91,10 +114,16 @@ export class SubscriptionsService {
   }
 
   redeemReward(id: string): Observable<ReferralRewardResource> {
-    return this.http.post<ReferralRewardResource>(`${this.baseUrl}/referral-rewards/${id}/redeem`, {});
+    return this.http.post<ReferralRewardResource>(
+      `${this.baseUrl}/referral-rewards/${id}/redeem`,
+      {},
+    );
   }
 
-  inviteMember(subscriptionId: string, workerEmail: string): Observable<SubscriptionMemberResource> {
+  inviteMember(
+    subscriptionId: string,
+    workerEmail: string,
+  ): Observable<SubscriptionMemberResource> {
     return this.http.post<SubscriptionMemberResource>(
       `${this.baseUrl}/subscriptions/${subscriptionId}/members`,
       { workerEmail },

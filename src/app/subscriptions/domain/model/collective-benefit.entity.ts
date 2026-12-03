@@ -1,3 +1,15 @@
+export type SimulatedPaymentMethod = 'YAPE' | 'PLIN' | 'CARD';
+
+export interface SimulatedCheckoutReceipt {
+  subscriptionId: string;
+  planName: string;
+  amount: number;
+  currency: string;
+  method: SimulatedPaymentMethod;
+  reference: string;
+  endsAt: string;
+}
+
 export interface PlanResource {
   id: string;
   code: string;

@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { getTestBed, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { CRS, latLng } from 'leaflet';
+import { CRS, latLng, latLngBounds } from 'leaflet';
 import { PbfWriter } from 'pbf';
 import { afterEach, describe, expect, it } from 'vitest';
 import { decodePoiVectorTile, NearbyPlacesService } from './nearby-places.service';
@@ -72,6 +72,96 @@ function buildMockPoiMvtTile(
 describe('NearbyPlacesService & MVT decoding', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
+  });
+
+  it('loads places across Lima beyond 3 km with bounded requests and reuses cached tiles', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const service = TestBed.inject(NearbyPlacesService);
+    const http = TestBed.inject(HttpTestingController);
+    const bounds = latLngBounds([-12.22, -77.15], [-11.9, -76.85]);
+    let places: ReturnType<typeof decodePoiVectorTile> = [];
+    service.loadBounds(bounds).subscribe((result) => (places = result));
+    http
+      .expectOne('https://tiles.openfreemap.org/planet')
+      .flush({ tiles: ['https://tiles.test/{z}/{x}/{y}'] });
+    let batches = 0;
+    while (true) {
+      const requests = http.match((req) => req.url.startsWith('https://tiles.test/'));
+      if (!requests.length) break;
+      expect(requests.length).toBeLessThanOrEqual(6);
+      requests.forEach((req) =>
+        req.flush(
+          buildMockPoiMvtTile([
+            { tags: { subclass: 'pharmacy', name: 'Farmacia' }, px: 2048, py: 2048 },
+          ]),
+        ),
+      );
+      expect(++batches).toBeLessThan(200);
+    }
+    expect(places.length).toBeGreaterThan(60);
+    expect(places.some((place) => place.distance > 10000)).toBe(true);
+    expect(places.every((place) => bounds.contains([place.lat, place.lon]))).toBe(true);
+    const firstIds = places.map((place) => place.id).sort();
+    service.loadBounds(bounds).subscribe((result) => (places = result));
+    http.expectNone((req) => req.url.startsWith('https://tiles.test/'));
+    expect(places.map((place) => place.id).sort()).toEqual(firstIds);
+    http.verify();
+  });
+
+  it('loads a different district after moving the viewport and cancels unfinished requests', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const service = TestBed.inject(NearbyPlacesService);
+    const http = TestBed.inject(HttpTestingController);
+    const first = service.loadBounds(latLngBounds([-12.06, -77.05], [-12.04, -77.03])).subscribe();
+    http
+      .expectOne('https://tiles.openfreemap.org/planet')
+      .flush({ tiles: ['https://tiles.test/{z}/{x}/{y}'] });
+    const initial = http.match((req) => req.url.startsWith('https://tiles.test/'));
+    first.unsubscribe();
+    expect(initial.every((req) => req.cancelled)).toBe(true);
+    let places: ReturnType<typeof decodePoiVectorTile> = [];
+    const nextBounds = latLngBounds([-11.95, -77.1], [-11.88, -77.03]);
+    service.loadBounds(nextBounds).subscribe((result) => (places = result));
+    while (true) {
+      const requests = http.match((req) => req.url.startsWith('https://tiles.test/'));
+      if (!requests.length) break;
+      requests.forEach((req) =>
+        req.flush(
+          buildMockPoiMvtTile([
+            { tags: { subclass: 'fuel', name: 'Grifo Lima Norte' }, px: 2048, py: 2048 },
+          ]),
+        ),
+      );
+    }
+    expect(places.length).toBeGreaterThan(0);
+    expect(places.every((place) => nextBounds.contains([place.lat, place.lon]))).toBe(true);
+    http.verify();
+  });
+
+  it('reports total tile failure instead of claiming that the area has no places', () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const service = TestBed.inject(NearbyPlacesService);
+    const http = TestBed.inject(HttpTestingController);
+    let failed = false;
+    service
+      .loadBounds(latLngBounds([-12.06, -77.05], [-12.04, -77.03]))
+      .subscribe({ error: () => (failed = true) });
+    http
+      .expectOne('https://tiles.openfreemap.org/planet')
+      .flush({ tiles: ['https://tiles.test/{z}/{x}/{y}'] });
+    while (true) {
+      const requests = http.match((req) => req.url.startsWith('https://tiles.test/'));
+      if (!requests.length) break;
+      requests.forEach((req) => req.flush(null, { status: 503, statusText: 'Unavailable' }));
+    }
+    expect(failed).toBe(true);
+    http.verify();
   });
 
   it('decodes OpenFreeMap poi vector tiles filtering allowed categories and sorting by distance', () => {

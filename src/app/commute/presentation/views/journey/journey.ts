@@ -1,8 +1,11 @@
+import { latLng } from 'leaflet';
+import { JourneyRoute, formatJourneyDuration } from './journey-route';
 import { CommonModule } from '@angular/common';
-import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, finalize, forkJoin, of, timeout } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommunityService } from '../../../../community/infrastructure/community.service';
 import { RouteRatingResource } from '../../../../community/domain/model/service-point.entity';
 import {
@@ -24,7 +27,7 @@ import { extractProblemMessage } from '../../../../shared/infrastructure/problem
 @Component({
   selector: 'app-journey',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReportLocation],
+  imports: [CommonModule, FormsModule, ReportLocation, JourneyRoute],
   templateUrl: './journey.html',
   styleUrl: './journey.css',
 })
@@ -58,19 +61,33 @@ export class Journey {
   origin = '';
   destination = '';
   transport = 'Motocicleta';
-  durationMinutes = 35;
+  durationText = '';
   toleranceMinutes = 15;
 
   // Telemetry & Delay & Incident controls
-  pingLat = -12.0114;
-  pingLng = -77.0612;
-  readonly pingLocation = signal<ReportCoordinates | null>({
-    lat: -12.0114,
-    lon: -77.0612,
-  });
-  pingSpeed = 34;
+  private readonly destroyRef = inject(DestroyRef);
+  readonly pingLocation = signal<ReportCoordinates | null>(null);
+  readonly pingSpeed = signal<number | null>(null);
+  readonly routePoints = signal<[number, number][]>([]);
+  readonly simulatedSpeed = signal(0);
+  private simulationMovedAt = 0;
+  private readonly simulatedPings = signal<(TelemetryPingResource & { simulated: true })[]>([]);
+  readonly displayedPings = computed<(TelemetryPingResource & { simulated?: true })[]>(() =>
+    [...this.simulatedPings(), ...this.telemetry()].sort((a, b) =>
+      Date.parse(b.recordedAt) - Date.parse(a.recordedAt),
+    ),
+  );
+  readonly simulatedLocation = signal<ReportCoordinates | null>(null);
+  readonly mapLocation = computed(() => this.simulatedLocation() ?? this.pingLocation());
+  readonly gpsBusy = signal(false);
+  readonly autoPing = signal(false);
+  readonly gpsError = signal('');
+  pingInterval = 30;
+  private pingTimer?: ReturnType<typeof setInterval>;
+  private gpsRequest = 0;
+
   delayMinutes = 15;
-  incidentType: 'SOS' | 'DELAY' | 'DEVIATION' | 'OTHER' = 'SOS';
+  incidentType: 'DELAY' | 'DEVIATION' | 'OTHER' = 'DELAY';
   readonly incidentSeverity = signal<EmergencySeverity>('CRITICAL');
   readonly lastPoliceAlert = signal<SafetyIncidentResource | null>(null);
   incidentDescription = '';
@@ -81,6 +98,20 @@ export class Journey {
   ratingComments = '';
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.stopAutoPing());
+    effect(() => {
+      this.actorContext.revision();
+      this.activeCommute()?.id;
+      untracked(() => {
+        this.stopAutoPing();
+        this.pingLocation.set(null);
+        this.simulatedLocation.set(null);
+        this.simulatedPings.set([]);
+        this.pingSpeed.set(null);
+        this.gpsError.set('');
+      });
+    });
+
     effect(() => {
       this.actorContext.revision();
       untracked(() => this.loadAll());
@@ -119,16 +150,41 @@ export class Journey {
     });
   }
 
+  updateRouteField(field: 'origin' | 'destination' | 'transport', value: string): void {
+    if (this[field].trim() !== value.trim()) this.applyRouteEstimate(null);
+    this[field] = value;
+  }
+
+  applyRouteEstimate(minutes: number | null): void {
+    if (this.activeCommute() || (minutes !== null && !Number.isFinite(minutes))) return;
+    if (minutes === null) {
+      this.durationText = '';
+      return;
+    }
+    this.durationText = formatJourneyDuration(minutes);
+  }
+
+  get totalDurationMinutes(): number | null {
+    const value = this.durationText.trim();
+    const match = /^(\d+)h(?:\s*(\d{1,2})m)?$/i.exec(value);
+    const minutes = match ? Number(match[2] ?? 0) : Number(/^\d+m?$/i.test(value) ? value.replace(/m$/i, '') : NaN);
+    const total = Number(match?.[1] ?? 0) * 60 + minutes;
+    return Number.isSafeInteger(total) && total > 0 && (!match || minutes < 60) ? total : null;
+  }
+
   startCommute(): void {
     if (!this.origin.trim() || !this.destination.trim()) {
       this.toast.error(this.languageService.ui('Ingresa origen y destino para iniciar el trayecto.'));
       return;
     }
 
+    const duration = this.totalDurationMinutes;
+    if (duration === null) return;
+
     this.busy.set(true);
     this.errorMessage.set(null);
     const now = new Date();
-    const eta = new Date(now.getTime() + Math.max(5, Number(this.durationMinutes)) * 60_000);
+    const eta = new Date(now.getTime() + duration * 60_000);
 
     this.commuteService
       .startCommute({
@@ -144,6 +200,7 @@ export class Journey {
           this.busy.set(false);
           this.origin = '';
           this.destination = '';
+          this.applyRouteEstimate(null);
           this.toast.success(this.languageService.ui('Trayecto seguro iniciado.'));
           this.loadAll();
         },
@@ -156,43 +213,115 @@ export class Journey {
       });
   }
 
-  onPingLocationSelected(coords: ReportCoordinates | null): void {
-    if (!coords) return;
-    this.pingLat = Number(coords.lat.toFixed(5));
-    this.pingLng = Number(coords.lon.toFixed(5));
-    this.pingLocation.set({ lat: this.pingLat, lon: this.pingLng });
+  toggleLocationSimulation(): void {
+    if (!this.simulatedLocation() && !this.routePoints().length) return;
+    this.stopAutoPing();
+    this.gpsError.set('');
+    const origin = this.routePoints()[0];
+    this.simulatedSpeed.set(0);
+    this.simulationMovedAt = performance.now();
+    this.simulatedLocation.set(this.simulatedLocation() ? null : { lat: origin[0], lon: origin[1] });
   }
 
-  syncPingLocationFromInputs(): void {
-    const lat = Number(this.pingLat);
-    const lon = Number(this.pingLng);
-    if (Number.isFinite(lat) && Number.isFinite(lon)) {
-      this.pingLocation.set({ lat, lon });
-    }
+  moveSimulatedLocation(point: ReportCoordinates | null): void {
+    const previous = this.simulatedLocation();
+    if (!previous || !point) return;
+
+    const now = performance.now();
+    const elapsedSeconds = Math.max(1, (now - this.simulationMovedAt) / 1000);
+    const meters = latLng(previous.lat, previous.lon).distanceTo([point.lat, point.lon]);
+    this.simulatedSpeed.set(Math.round((meters / elapsedSeconds) * 36) / 10);
+    this.simulationMovedAt = now;
+    this.simulatedLocation.set(point);
   }
 
   useMyLocationForPing(): void {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      this.onPingLocationSelected({ lat: -12.0464, lon: -77.0428 });
+    this.readGps(false);
+  }
+
+  toggleAutoPing(): void {
+    if (this.autoPing()) {
+      this.stopAutoPing();
       return;
     }
+    if (!this.activeCommute()) return;
+    if (!this.simulatedLocation() && !navigator.geolocation) {
+      this.gpsError.set('El GPS no está disponible en este navegador.');
+      return;
+    }
+    this.autoPing.set(true);
+    this.readGps(true);
+    this.pingTimer = setInterval(() => this.readGps(true), this.pingInterval * 1000);
+  }
 
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        this.onPingLocationSelected({
-          lat: pos.coords.latitude,
-          lon: pos.coords.longitude,
-        });
-        this.toast.info(this.languageService.ui('Ubicación GPS obtenida.'));
-      },
-      () => {
-        this.onPingLocationSelected({ lat: -12.0464, lon: -77.0428 });
-        this.toast.info(
-          this.languageService.ui('Usando ubicación de referencia en Lima Centro.'),
-        );
-      },
-      { enableHighAccuracy: true, timeout: 6000 },
-    );
+  private stopAutoPing(): void {
+    clearInterval(this.pingTimer);
+    this.autoPing.set(false);
+    this.gpsRequest++;
+    this.gpsBusy.set(false);
+  }
+
+  private readGps(send: boolean): void {
+    const trip = this.activeCommute();
+    if (!trip || this.gpsBusy()) return;
+    const simulated = this.simulatedLocation();
+    if (simulated) {
+      if (send) {
+        const ping = {
+          id: crypto.randomUUID(),
+          commuteId: trip.id,
+          latitude: simulated.lat,
+          longitude: simulated.lon,
+          speed: this.simulatedSpeed(),
+          recordedAt: new Date().toISOString(),
+          simulated: true as const,
+        };
+        this.simulatedPings.update((items) => [ping, ...items]);
+      }
+      return;
+    }
+    if (!navigator.geolocation) {
+      this.gpsError.set('El GPS no está disponible en este navegador.');
+      return;
+    }
+    const request = ++this.gpsRequest;
+    const isCurrent = () => request === this.gpsRequest && trip.id === this.activeCommute()?.id;
+    this.gpsBusy.set(true);
+    this.gpsError.set('');
+    navigator.geolocation.getCurrentPosition((position) => {
+      if (!isCurrent()) return;
+      const { latitude, longitude, speed } = position.coords;
+      const kmh = speed !== null && Number.isFinite(speed) && speed >= 0
+        ? Math.round(speed * 36) / 10 : null;
+      this.pingLocation.set({ lat: latitude, lon: longitude });
+      this.pingSpeed.set(kmh);
+      if (!send) {
+        this.gpsBusy.set(false);
+        return;
+      }
+      this.commuteService.recordTelemetry(trip.id, {
+        latitude, longitude, speed: kmh ?? 0,
+        recordedAt: new Date(position.timestamp).toISOString(),
+      }).pipe(
+        timeout(15000),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => { if (isCurrent()) this.gpsBusy.set(false); }),
+      ).subscribe({
+        next: (ping) => {
+          if (!isCurrent()) return;
+          this.telemetry.update((items) => [ping, ...items]);
+          if (!this.autoPing()) this.toast.success('GPS Ping registrado');
+        },
+        error: () => {
+          if (isCurrent()) this.gpsError.set('No se pudo enviar el ping GPS.');
+        },
+      });
+    }, (error) => {
+      if (!isCurrent()) return;
+      if (error.code === 1) this.stopAutoPing();
+      this.gpsBusy.set(false);
+      this.gpsError.set('No se pudo obtener tu ubicación. Revisa los permisos del GPS.');
+    }, { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 });
   }
 
   openPingOnMap(ping: TelemetryPingResource): void {
@@ -208,28 +337,7 @@ export class Journey {
   }
 
   sendPing(): void {
-    const active = this.activeCommute();
-    if (!active) return;
-
-    this.busy.set(true);
-    this.commuteService
-      .recordTelemetry(active.id, {
-        latitude: Number(this.pingLat),
-        longitude: Number(this.pingLng),
-        speed: Number(this.pingSpeed),
-        recordedAt: new Date().toISOString(),
-      })
-      .subscribe({
-        next: () => {
-          this.busy.set(false);
-          this.toast.success('GPS Ping registrado');
-          this.loadActiveDetails(active.id);
-        },
-        error: (err) => {
-          this.busy.set(false);
-          this.toast.error(extractProblemMessage(err, 'Error al registrar ping GPS.'));
-        },
-      });
+    this.readGps(true);
   }
 
   delayActiveCommute(): void {
@@ -252,9 +360,6 @@ export class Journey {
 
   selectSeverity(severity: EmergencySeverity): void {
     this.incidentSeverity.set(severity);
-    if (severity === 'CRITICAL') {
-      this.incidentType = 'SOS';
-    }
   }
 
   severityLabel(severity?: string): string {
@@ -268,18 +373,18 @@ export class Journey {
     if (!active) return;
 
     const severity = this.incidentSeverity();
-    const description =
-      this.incidentDescription.trim() ||
-      `Ping ${this.severityLabel(severity)} (${this.incidentType})`;
-    const lat = Number(this.pingLat);
-    const lon = Number(this.pingLng);
+    const type = severity === 'CRITICAL' ? 'SOS' : this.incidentType;
+    const description = severity === 'CRITICAL'
+      ? this.languageService.code('SOS')
+      : this.incidentDescription.trim() || `Ping ${this.severityLabel(severity)} (${type})`;
+    const position = this.pingLocation();
     this.busy.set(true);
     this.commuteService
       .triggerIncident(active.id, {
-        type: this.incidentType,
+        type,
         severity,
         description,
-        ...(Number.isFinite(lat) && Number.isFinite(lon) ? { latitude: lat, longitude: lon } : {}),
+        ...(position ? { latitude: position.lat, longitude: position.lon } : {}),
       })
       .subscribe({
         next: (created) => {
@@ -323,6 +428,7 @@ export class Journey {
     if (!active) return;
 
     this.busy.set(true);
+    this.stopAutoPing();
     this.commuteService.arriveCommute(active.id).subscribe({
       next: () => {
         this.busy.set(false);

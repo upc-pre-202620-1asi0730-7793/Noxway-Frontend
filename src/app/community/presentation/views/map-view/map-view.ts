@@ -17,21 +17,30 @@ import { RouterLink } from '@angular/router';
 import {
   circleMarker,
   latLng,
+  latLngBounds,
   layerGroup,
   map,
   tileLayer,
   type LayerGroup,
   type Map,
 } from 'leaflet';
-import { Subscription, catchError, finalize, forkJoin, of } from 'rxjs';
-import { CommunityPostResource } from '../../../domain/model/community-post.entity';
 import {
-  RiskZoneResource,
-  ServicePointResource,
-} from '../../../domain/model/service-point.entity';
+  EMPTY,
+  Observable,
+  Subscription,
+  auditTime,
+  catchError,
+  expand,
+  finalize,
+  forkJoin,
+  of,
+  reduce,
+} from 'rxjs';
+import { PagedResource } from '../../../../shared/domain/model/paged-resource';
+import { CommunityPostResource } from '../../../domain/model/community-post.entity';
+import { RiskZoneResource, ServicePointResource } from '../../../domain/model/service-point.entity';
 import { CommunityService } from '../../../infrastructure/community.service';
 import {
-  NEARBY_RADIUS_METERS,
   NearbyPlacesService,
   type NearbyPlace,
 } from '../../../infrastructure/nearby-places.service';
@@ -94,9 +103,16 @@ export class MapView implements AfterViewInit, OnDestroy {
   private leafletMap?: Map;
   private markers?: LayerGroup;
   private poiSubscription?: Subscription;
+  private backendSubscription?: Subscription;
+  private searchTimer?: ReturnType<typeof setTimeout>;
+  private readonly viewport = signal(latLngBounds([-12.6, -77.4], [-11.5, -76.4]));
+  readonly listLimit = signal(100);
+  readonly listedItems = computed(() => this.visibleItems().slice(0, this.listLimit()));
 
   readonly categories = CATEGORIES;
   readonly selectedCategory = signal<MapCategoryOption>(CATEGORIES[0]);
+  readonly placeQuery = signal('');
+  readonly onlyOpenNow = signal(false);
   readonly only24Hours = signal(false);
 
   readonly loadingOsm = signal(false);
@@ -118,19 +134,20 @@ export class MapView implements AfterViewInit, OnDestroy {
     const center = latLng(this.centerLat(), this.centerLon());
     const catTag = this.selectedCategory().tag;
     const only24 = this.only24Hours();
+    const onlyOpen = this.onlyOpenNow() && catTag !== 'risk';
+    const terms =
+      catTag === 'risk' ? [] : this.normalizeSearch(this.placeQuery()).split(/\s+/).filter(Boolean);
 
     const mappedOsm: UnifiedMapItem[] = this.osmPlaces().map((place) => ({
       id: `osm:${place.id}`,
       source: 'osm',
       category:
-        place.category === 'pharmacy' || place.category === 'fuel'
-          ? place.category
-          : 'supermarket',
+        place.category === 'pharmacy' || place.category === 'fuel' ? place.category : 'supermarket',
       typeLabel: this.osmCategoryLabel(place.category),
       name: place.name,
       lat: place.lat,
       lon: place.lon,
-      distance: place.distance,
+      distance: center.distanceTo(latLng(place.lat, place.lon)),
       openAllDay: place.openAllDay,
     }));
 
@@ -169,8 +186,7 @@ export class MapView implements AfterViewInit, OnDestroy {
           distance,
           riskZone: zone,
         };
-      })
-      .filter((item) => item.distance <= NEARBY_RADIUS_METERS * 3);
+      });
 
     const mappedPosts: UnifiedMapItem[] = this.communityPosts()
       .filter(
@@ -193,18 +209,30 @@ export class MapView implements AfterViewInit, OnDestroy {
           distance,
           post,
         };
-      })
-      .filter((item) => item.distance <= NEARBY_RADIUS_METERS * 3);
+      });
 
     const combined = [...mappedServices, ...mappedOsm, ...mappedRisks, ...mappedPosts]
       .filter((item) => {
-        if (catTag === 'noxway') return item.source === 'service';
-        if (catTag !== 'all' && item.category !== catTag) return false;
+        if (!this.viewport().contains([item.lat, item.lon])) return false;
+        if (catTag === 'noxway' && item.source !== 'service') return false;
+        if (catTag !== 'all' && catTag !== 'noxway' && item.category !== catTag) return false;
         if (only24 && catTag !== 'risk' && !item.openAllDay) return false;
-        return true;
+        if (onlyOpen && !(item.openNow ?? item.openAllDay)) return false;
+        if (!terms.length) return true;
+        if (item.source !== 'osm' && item.source !== 'service') return false;
+        const aliases = {
+          pharmacy: 'botica boticas farmacia farmacias pharmacy pharmacies',
+          supermarket: 'supermercado supermercados tienda tiendas supermarket groceries',
+          fuel: 'grifo grifos gasolinera gasolineras combustible fuel',
+          noxway: '',
+          risk: '',
+        };
+        const searchable = this.normalizeSearch(
+          `${item.name} ${item.typeLabel} ${aliases[item.category]}`,
+        );
+        return terms.every((term) => searchable.includes(term));
       })
-      .sort((a, b) => a.distance - b.distance)
-      .slice(0, 60);
+      .sort((a, b) => a.distance - b.distance);
 
     return combined;
   });
@@ -229,10 +257,10 @@ export class MapView implements AfterViewInit, OnDestroy {
   }
 
   ngAfterViewInit(): void {
-    this.leafletMap = map(this.container().nativeElement).setView(
-      [DEFAULT_CENTER.lat, DEFAULT_CENTER.lon],
-      13,
-    );
+    this.leafletMap = map(this.container().nativeElement, {
+      preferCanvas: true,
+      minZoom: 11,
+    }).setView([DEFAULT_CENTER.lat, DEFAULT_CENTER.lon], 11);
     tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution:
@@ -245,6 +273,9 @@ export class MapView implements AfterViewInit, OnDestroy {
       if (current) {
         this.centerLat.set(current.lat);
         this.centerLon.set(current.lng);
+        this.viewport.set(this.leafletMap!.getBounds());
+        clearTimeout(this.searchTimer);
+        this.searchTimer = setTimeout(() => this.searchArea(), 250);
       }
     });
 
@@ -253,15 +284,37 @@ export class MapView implements AfterViewInit, OnDestroy {
 
   selectCategory(cat: MapCategoryOption): void {
     this.selectedCategory.set(cat);
+    this.listLimit.set(100);
     if (cat.tag === 'risk') {
       this.only24Hours.set(false);
     }
     this.selectedItem.set(null);
   }
 
+  setPlaceQuery(query: string): void {
+    this.placeQuery.set(query);
+    this.selectedItem.set(null);
+    this.listLimit.set(100);
+  }
+
+  toggleOnlyOpenNow(): void {
+    this.onlyOpenNow.update((enabled) => !enabled);
+    if (this.onlyOpenNow()) this.loadBackendData();
+    this.selectedItem.set(null);
+    this.listLimit.set(100);
+  }
+
+  private normalizeSearch(value: string): string {
+    return value.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+  }
+
   toggleOnly24Hours(): void {
     this.only24Hours.update((enabled) => !enabled);
     this.selectedItem.set(null);
+  }
+
+  showMorePlaces(): void {
+    this.listLimit.update((limit) => limit + 100);
   }
 
   locate(): void {
@@ -290,6 +343,9 @@ export class MapView implements AfterViewInit, OnDestroy {
 
   searchArea(): void {
     if (!this.leafletMap) return;
+    clearTimeout(this.searchTimer);
+    const bounds = this.leafletMap.getBounds();
+    this.viewport.set(bounds);
     const mapCenter = this.leafletMap.getCenter().wrap();
     this.centerLat.set(mapCenter.lat);
     this.centerLon.set(mapCenter.lng);
@@ -299,8 +355,9 @@ export class MapView implements AfterViewInit, OnDestroy {
     this.loadingOsm.set(true);
 
     this.poiSubscription = this.nearbyPlaces
-      .load(mapCenter)
+      .loadBounds(bounds)
       .pipe(
+        auditTime(100),
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.loadingOsm.set(false)),
       )
@@ -313,23 +370,37 @@ export class MapView implements AfterViewInit, OnDestroy {
             ),
           ),
       });
-
-    this.loadBackendData();
   }
 
   loadBackendData(): void {
+    this.backendSubscription?.unsubscribe();
     this.loadingBackend.set(true);
-    forkJoin({
-      services: this.communityService.listServices({ size: 80 }).pipe(catchError(() => of(null))),
-      riskZones: this.communityService.listRiskZones(0, 50).pipe(catchError(() => of(null))),
-      posts: this.communityService.listPosts(undefined, 0, 50).pipe(catchError(() => of(null))),
+    this.backendSubscription = forkJoin({
+      services: this.loadPages((page) => this.communityService.listServices({ page, size: 80 })),
+      riskZones: this.loadPages((page) => this.communityService.listRiskZones(page, 50)),
+      posts: this.loadPages((page) => this.communityService.listPosts(undefined, page, 50)),
     })
-      .pipe(finalize(() => this.loadingBackend.set(false)))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.loadingBackend.set(false)),
+      )
       .subscribe(({ services, riskZones, posts }) => {
-        this.backendServices.set(services?.items ?? []);
-        this.riskZones.set(riskZones?.items ?? []);
-        this.communityPosts.set(posts?.items ?? []);
+        this.backendServices.set(services);
+        this.riskZones.set(riskZones);
+        this.communityPosts.set(posts);
       });
+  }
+
+  private loadPages<T>(fetchPage: (page: number) => Observable<PagedResource<T>>): Observable<T[]> {
+    return fetchPage(0).pipe(
+      expand((page) =>
+        page.items.length && (page.page + 1) * page.size < page.total
+          ? fetchPage(page.page + 1)
+          : EMPTY,
+      ),
+      reduce((items, page) => [...items, ...page.items], [] as T[]),
+      catchError(() => of([] as T[])),
+    );
   }
 
   focusItem(item: UnifiedMapItem): void {
@@ -434,6 +505,8 @@ export class MapView implements AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.searchTimer);
+    this.backendSubscription?.unsubscribe();
     this.poiSubscription?.unsubscribe();
     this.leafletMap?.remove();
     this.leafletMap = undefined;
